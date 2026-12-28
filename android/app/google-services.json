@@ -1,0 +1,90 @@
+{
+  "project_info": {
+    "project_number": "33943153813",
+    "project_id": "monedario-8110e",
+    "storage_bucket": "monedario-8110e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:33943153813:android:49736d1e0d1bcc6c98ff9c",
+        "android_client_info": {
+          "package_name": "com.darteto.monedario"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "33943153813-e951s2nknj0p5g6rc8bn2bcmib851va8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.darteto.monedario",
+            "certificate_hash": "7fdd4a15055a06b93ec7751669e61e909e49220e"
+          }
+        },
+        {
+          "client_id": "33943153813-eij1qifrqfb2derpjev3a7t4scf1llds.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7955eEneIgM3Fncq7XsuQqNstUIr56tQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "33943153813-eij1qifrqfb2derpjev3a7t4scf1llds.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "33943153813-m2idu46b7b91fv221dm4btg5vj4b5jcm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.monedario"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:33943153813:android:e3d19571b12bd51a98ff9c",
+        "android_client_info": {
+          "package_name": "com.example.monedario"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "33943153813-eij1qifrqfb2derpjev3a7t4scf1llds.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7955eEneIgM3Fncq7XsuQqNstUIr56tQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "33943153813-eij1qifrqfb2derpjev3a7t4scf1llds.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "33943153813-m2idu46b7b91fv221dm4btg5vj4b5jcm.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.monedario"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

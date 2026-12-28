@@ -1,0 +1,135 @@
+import 'package:flutter/material.dart';
+import 'package:monedario/domain/models/account.dart';
+import 'package:monedario/ui/core/finance_widgets.dart';
+import 'package:monedario/ui/features/accounts/view_models/accounts_view_model.dart';
+
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({
+    super.key,
+    required this.model,
+    required this.profileFromCache,
+    required this.onOpenAccounts,
+    required this.onOpenMovements,
+    required this.onOpenSummary,
+    this.sessionError,
+  });
+
+  final AccountsViewModel model;
+  final bool profileFromCache;
+  final VoidCallback onOpenAccounts;
+  final VoidCallback onOpenMovements;
+  final VoidCallback onOpenSummary;
+  final String? sessionError;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: model,
+    builder: (context, _) => Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: ListView(
+          key: const PageStorageKey('home'),
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 104),
+          children: [
+            BalanceCard(
+              label: 'Saldo actual del hogar · USD',
+              value:
+                  model.loading ||
+                      (model.error != null && model.accounts.isEmpty)
+                  ? '—'
+                  : Usd.format(model.totalCents),
+              caption: 'Saldo de hoy · incluye transferencias',
+            ),
+            if (model.loading) ...[
+              const SizedBox(height: 16),
+              const LinearProgressIndicator(),
+            ] else ...[
+              const SizedBox(height: 16),
+              SyncStatus(
+                local: profileFromCache || model.fromCache,
+                label: _syncLabel(),
+              ),
+            ],
+            if (model.error != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                model.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: model.retry,
+                  child: const Text('Reintentar'),
+                ),
+              ),
+            ],
+            if (sessionError != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                sessionError!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 32),
+            _HomeLink(
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Ver cuentas',
+              subtitle: 'Saldos e historial de tus bancos',
+              onTap: onOpenAccounts,
+            ),
+            const SizedBox(height: 12),
+            _HomeLink(
+              icon: Icons.receipt_long_outlined,
+              title: 'Ver movimientos',
+              subtitle: 'Ingresos, gastos y transferencias',
+              onTap: onOpenMovements,
+            ),
+            const SizedBox(height: 12),
+            _HomeLink(
+              icon: Icons.pie_chart_outline_rounded,
+              title: 'Ver resumen',
+              subtitle: 'Gráficos y categorías del período',
+              onTap: onOpenSummary,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  String _syncLabel() {
+    if (profileFromCache || model.fromCache) {
+      return 'Datos locales · pendiente de sincronización.';
+    }
+    final date = model.lastServerUpdate;
+    if (date == null) return 'Esperando confirmación del servidor.';
+    final time =
+        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    return 'Sincronizado · ${date.day}/${date.month}/${date.year} $time';
+  }
+}
+
+class _HomeLink extends StatelessWidget {
+  const _HomeLink({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card.filled(
+    child: ListTile(
+      leading: IconBadge(icon: icon),
+      title: Text(title),
+      subtitle: Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    ),
+  );
+}

@@ -1,0 +1,644 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function approvedIdentity() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email in [
+          'darteto@gmail.com', 'feergomeez28@gmail.com'
+        ];
+    }
+
+    function authorizedMember() {
+      let profile = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return approvedIdentity()
+        && profile.active == true
+        && profile.email == request.auth.token.email
+        && ((profile.email == 'darteto@gmail.com' && profile.role == 'admin')
+          || (profile.email == 'feergomeez28@gmail.com' && profile.role == 'viewer'));
+    }
+
+    match /users/{uid} {
+      // Allows a missing document to be read so the app can show pending access.
+      allow get: if approvedIdentity() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    function administrator() {
+      return approvedIdentity() && authorizedMember()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function builtInBank(id) {
+      return id in ['banco_pichincha', 'banco_guayaquil', 'banco_del_pacifico', 'produbanco',
+        'banco_del_austro', 'banco_bolivariano', 'banco_internacional', 'banco_solidario'];
+    }
+
+    function defaultCategory(id, type) {
+      return (type == 'income' && id in ['salary', 'otherIncome'])
+        || (type == 'expense' && id in ['groceries', 'housing', 'transport', 'health', 'leisure', 'atm', 'otherExpense']);
+    }
+
+    function availableBank(id) {
+      let path = /databases/$(database)/documents/households/shared/catalogs/$(id);
+      return exists(path) ? get(path).data.kind == 'bank' && get(path).data.active == true : builtInBank(id);
+    }
+
+    function availableCategory(id, type, requireActive) {
+      let path = /databases/$(database)/documents/households/shared/catalogs/$(id);
+      return exists(path)
+        ? get(path).data.kind == 'category' && get(path).data.type == type
+          && (!requireActive || get(path).data.active == true)
+        : defaultCategory(id, type);
+    }
+
+    function validCatalog(data, id) {
+      return data.keys().hasAll(['kind', 'name', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.name.matches('.*[^\\s].*') && data.active is bool
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && ((data.kind == 'bank'
+          && data.keys().hasOnly(['kind', 'name', 'active', 'createdAt', 'updatedAt'])
+          && !(id in ['salary', 'otherIncome', 'groceries', 'housing', 'transport', 'health', 'leisure', 'atm', 'otherExpense']))
+          || (data.kind == 'category'
+            && data.keys().hasOnly(['kind', 'name', 'active', 'createdAt', 'updatedAt', 'type', 'emoji'])
+            && data.type in ['income', 'expense']
+            && data.emoji is string && data.emoji.size() > 0 && data.emoji.size() <= 32
+            && !builtInBank(id)
+            && (!(id in ['salary', 'otherIncome', 'groceries', 'housing', 'transport', 'health', 'leisure', 'atm', 'otherExpense'])
+              || defaultCategory(id, data.type))));
+    }
+
+    match /households/shared/catalogs/{catalogId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && validCatalog(request.resource.data, catalogId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if administrator() && validCatalog(request.resource.data, catalogId)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.kind == resource.data.kind
+        && (resource.data.kind == 'bank' || request.resource.data.type == resource.data.type);
+      allow delete: if false;
+    }
+
+    function validAccount(data) {
+      return data.keys().hasAll([
+          'name', 'currency', 'initialBalanceCents', 'balanceCents',
+          'archived', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'currency', 'initialBalanceCents', 'balanceCents',
+          'archived', 'createdAt', 'updatedAt', 'bankId', 'lastMovementId',
+          'lastTransferId', 'lastPaymentId', 'balanceOperation'
+        ])
+        && (!('lastMovementId' in data)
+          || (data.lastMovementId is string && data.lastMovementId.size() > 0
+            && data.lastMovementId.size() <= 150))
+        && (!('lastTransferId' in data)
+          || (data.lastTransferId is string && data.lastTransferId.size() > 0 && data.lastTransferId.size() <= 150))
+        && (!('lastPaymentId' in data)
+          || (data.lastPaymentId is string && data.lastPaymentId.size() > 0 && data.lastPaymentId.size() <= 150))
+        && (!('balanceOperation' in data)
+          || (data.balanceOperation is string && data.balanceOperation.size() > 0 && data.balanceOperation.size() <= 170))
+        && (!('bankId' in data) || (data.bankId is string && data.bankId.size() > 0 && data.bankId.size() <= 150))
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.name.matches('.*[^\\s].*')
+        && data.currency == 'USD'
+        && data.initialBalanceCents is int
+        && data.initialBalanceCents >= -999999999999
+        && data.initialBalanceCents <= 999999999999
+        && data.balanceCents is int
+        && data.balanceCents >= -999999999999
+        && data.balanceCents <= 999999999999
+        && data.archived is bool
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function signedAmount(data) {
+      return data.type == 'income' ? data.amountCents : -data.amountCents;
+    }
+
+    function beforeDelta(accountId, movementId) {
+      let path = /databases/$(database)/documents/households/shared/movements/$(movementId);
+      return exists(path) && get(path).data.accountId == accountId
+        ? signedAmount(get(path).data) : 0;
+    }
+
+    function afterDelta(accountId, movementId) {
+      let path = /databases/$(database)/documents/households/shared/movements/$(movementId);
+      return existsAfter(path) && getAfter(path).data.accountId == accountId
+        ? signedAmount(getAfter(path).data) : 0;
+    }
+
+    // Both sides of the write validate this equation. Neither a movement nor a
+    // balance can be changed alone, including moves between two accounts.
+    function adjustedAccount(accountId, movementId) {
+      let path = /databases/$(database)/documents/households/shared/accounts/$(accountId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return before.archived == false && after.archived == false
+        && after.lastMovementId == movementId
+        && after.balanceOperation == 'movement:' + movementId
+        && after.updatedAt == request.time
+        && after.balanceCents == before.balanceCents
+          - beforeDelta(accountId, movementId) + afterDelta(accountId, movementId);
+    }
+
+    function financialAccountUpdate(accountId) {
+      let movementId = request.resource.data.lastMovementId;
+      let path = /databases/$(database)/documents/households/shared/movements/$(movementId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balanceCents', 'lastMovementId', 'balanceOperation', 'updatedAt'])
+        && (beforeDelta(accountId, movementId) != 0 || afterDelta(accountId, movementId) != 0)
+        && (!existsAfter(path) || getAfter(path).data.updatedAt == request.time)
+        && adjustedAccount(accountId, movementId);
+    }
+
+    function validMovement(data) {
+      return data.keys().hasAll([
+          'accountId', 'type', 'amountCents', 'date', 'category', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'accountId', 'type', 'amountCents', 'date', 'category', 'description', 'createdAt', 'updatedAt'
+        ])
+        && data.accountId is string && data.accountId.size() > 0 && data.accountId.size() <= 150
+        && data.amountCents is int && data.amountCents > 0 && data.amountCents <= 999999999999
+        && data.date is timestamp
+        && data.date >= timestamp.date(1900, 1, 1) && data.date < timestamp.date(2101, 1, 1)
+        && data.description is string && data.description.size() <= 200
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && data.type in ['income', 'expense']
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 150;
+    }
+
+    function transferEffect(data, accountId) {
+      return data.sourceId == accountId ? -data.amountCents
+        : data.destinationId == accountId ? data.amountCents : 0;
+    }
+
+    function beforeTransferEffect(accountId, transferId) {
+      let path = /databases/$(database)/documents/households/shared/transfers/$(transferId);
+      return exists(path) ? transferEffect(get(path).data, accountId) : 0;
+    }
+
+    function afterTransferEffect(accountId, transferId) {
+      let path = /databases/$(database)/documents/households/shared/transfers/$(transferId);
+      return existsAfter(path) ? transferEffect(getAfter(path).data, accountId) : 0;
+    }
+
+    // The transfer rule supplies its own resource deltas, avoiding extra reads
+    // when an edit touches four different accounts (per-write rules limit).
+    function adjustedTransferAccount(accountId, transferId, previousEffect, nextEffect) {
+      let path = /databases/$(database)/documents/households/shared/accounts/$(accountId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      return before.archived == false && after.archived == false
+        && after.lastTransferId == transferId && after.updatedAt == request.time
+        && after.balanceOperation == 'transfer:' + transferId
+        && after.balanceCents == before.balanceCents - previousEffect + nextEffect;
+    }
+
+    function financialTransferUpdate(accountId) {
+      let transferId = request.resource.data.lastTransferId;
+      let path = /databases/$(database)/documents/households/shared/transfers/$(transferId);
+      let previousEffect = beforeTransferEffect(accountId, transferId);
+      let nextEffect = afterTransferEffect(accountId, transferId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balanceCents', 'lastTransferId', 'balanceOperation', 'updatedAt'])
+        && (previousEffect != 0 || nextEffect != 0)
+        && (!existsAfter(path) || getAfter(path).data.updatedAt == request.time)
+        && adjustedTransferAccount(accountId, transferId, previousEffect, nextEffect);
+    }
+
+    function paymentEffect(paymentId) {
+      let path = /databases/$(database)/documents/households/shared/cardPayments/$(paymentId);
+      let after = existsAfter(path) ? getAfter(path).data : {};
+      let created = !exists(path);
+      let before = created ? {} : get(path).data;
+      return created && after.get('status', '') == 'confirmed'
+        ? {'debt': -after.totalCents, 'count': -after.items.size()}
+        : (before.get('status', '') == 'confirmed' && after.get('status', '') == 'cancelled'
+          ? {'debt': before.totalCents, 'count': before.items.size()} : {});
+    }
+
+    function adjustedPaymentAccount(accountId, paymentId) {
+      let path = /databases/$(database)/documents/households/shared/accounts/$(accountId);
+      let paymentPath = /databases/$(database)/documents/households/shared/cardPayments/$(paymentId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      let effect = paymentEffect(paymentId);
+      return 'debt' in effect
+        && existsAfter(paymentPath)
+        && getAfter(paymentPath).data.accountId == accountId
+        && getAfter(paymentPath).data.updatedAt == request.time
+        && before.archived == false && after.archived == false
+        && after.lastPaymentId == paymentId
+        && after.balanceOperation == 'cardPayment:' + paymentId
+        && after.updatedAt == request.time
+        && after.balanceCents == before.balanceCents + effect.debt
+        && after.balanceCents >= -999999999999
+        && after.balanceCents <= 999999999999;
+    }
+
+    function financialPaymentUpdate(accountId) {
+      let paymentId = request.resource.data.lastPaymentId;
+      let paymentPath = /databases/$(database)/documents/households/shared/cardPayments/$(paymentId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['balanceCents', 'lastPaymentId', 'balanceOperation', 'updatedAt'])
+        && request.resource.data.lastPaymentId is string
+        && request.resource.data.lastPaymentId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && (exists(paymentPath) || existsAfter(paymentPath))
+        && (!exists(paymentPath) || get(paymentPath).data.accountId == accountId)
+        && adjustedPaymentAccount(accountId, paymentId);
+    }
+
+    function validTransfer(data) {
+      return data.keys().hasAll(['sourceId', 'destinationId', 'amountCents', 'date', 'description', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sourceId', 'destinationId', 'amountCents', 'date', 'description', 'createdAt', 'updatedAt'])
+        && data.sourceId is string && data.sourceId.size() > 0 && data.sourceId.size() <= 150
+        && data.destinationId is string && data.destinationId.size() > 0 && data.destinationId.size() <= 150
+        && data.sourceId != data.destinationId
+        && data.amountCents is int && data.amountCents > 0 && data.amountCents <= 999999999999
+        && data.date is timestamp && data.date >= timestamp.date(1900, 1, 1) && data.date < timestamp.date(2101, 1, 1)
+        && data.description is string && data.description.size() <= 200
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /households/shared/accounts/{accountId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator()
+        && validAccount(request.resource.data)
+        && request.resource.data.keys().hasAll(['bankId'])
+        && availableBank(request.resource.data.bankId)
+        && !('lastMovementId' in request.resource.data)
+        && !('lastTransferId' in request.resource.data)
+        && !('lastPaymentId' in request.resource.data)
+        && !('balanceOperation' in request.resource.data)
+        && request.resource.data.archived == false
+        && request.resource.data.balanceCents == request.resource.data.initialBalanceCents
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if administrator()
+        && validAccount(request.resource.data)
+        && resource.data.archived == false
+        && request.resource.data.updatedAt == request.time
+        && ((request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'archived', 'updatedAt', 'bankId'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['bankId'])
+          || (!('bankId' in resource.data) && availableBank(request.resource.data.bankId)))
+        && (request.resource.data.archived == false || resource.data.balanceCents == 0))
+          || ('lastMovementId' in request.resource.data && financialAccountUpdate(accountId))
+          || ('lastTransferId' in request.resource.data && financialTransferUpdate(accountId))
+          || ('lastPaymentId' in request.resource.data && financialPaymentUpdate(accountId)));
+      allow delete: if false;
+    }
+
+    match /households/shared/movements/{movementId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && validMovement(request.resource.data)
+        && availableCategory(request.resource.data.category, request.resource.data.type, true)
+        && request.resource.data.createdAt == request.time
+        && adjustedAccount(request.resource.data.accountId, movementId);
+      allow update: if administrator() && validMovement(request.resource.data)
+        && availableCategory(request.resource.data.category, request.resource.data.type,
+          request.resource.data.category != resource.data.category || request.resource.data.type != resource.data.type)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && adjustedAccount(resource.data.accountId, movementId)
+        && adjustedAccount(request.resource.data.accountId, movementId);
+      allow delete: if administrator()
+        && adjustedAccount(resource.data.accountId, movementId);
+    }
+
+    match /households/shared/transfers/{transferId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && validTransfer(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && adjustedTransferAccount(request.resource.data.sourceId, transferId, 0, -request.resource.data.amountCents)
+        && adjustedTransferAccount(request.resource.data.destinationId, transferId, 0, request.resource.data.amountCents);
+      allow update: if administrator() && validTransfer(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && adjustedTransferAccount(resource.data.sourceId, transferId, -resource.data.amountCents,
+          transferEffect(request.resource.data, resource.data.sourceId))
+        && adjustedTransferAccount(resource.data.destinationId, transferId, resource.data.amountCents,
+          transferEffect(request.resource.data, resource.data.destinationId))
+        && adjustedTransferAccount(request.resource.data.sourceId, transferId,
+          transferEffect(resource.data, request.resource.data.sourceId), -request.resource.data.amountCents)
+        && adjustedTransferAccount(request.resource.data.destinationId, transferId,
+          transferEffect(resource.data, request.resource.data.destinationId), request.resource.data.amountCents);
+      allow delete: if administrator()
+        && adjustedTransferAccount(resource.data.sourceId, transferId, -resource.data.amountCents, 0)
+        && adjustedTransferAccount(resource.data.destinationId, transferId, resource.data.amountCents, 0);
+    }
+
+    function validCreditCard(data) {
+      return data.keys().hasAll(['name', 'closingDay', 'dueDay', 'currency', 'debtCents',
+          'pendingInstallments', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'closingDay', 'dueDay', 'currency', 'debtCents',
+          'pendingInstallments', 'archived', 'createdAt', 'updatedAt', 'lastPurchaseId', 'lastPaymentId'])
+        && (!('lastPurchaseId' in data) || (data.lastPurchaseId is string
+          && data.lastPurchaseId.matches('^[a-zA-Z0-9_-]{1,150}$')))
+        && (!('lastPaymentId' in data) || (data.lastPaymentId is string
+          && data.lastPaymentId.matches('^[a-zA-Z0-9_-]{1,150}$')))
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 60
+        && data.name.matches('.*[^\\s].*')
+        && data.closingDay is int && data.closingDay >= 1 && data.closingDay <= 31
+        && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31
+        && data.currency == 'USD'
+        && data.debtCents is int && data.debtCents >= 0 && data.debtCents <= 999999999999
+        && data.pendingInstallments is int && data.pendingInstallments >= 0
+        && data.archived is bool && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /households/shared/creditCards/{cardId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && validCreditCard(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && !('lastPurchaseId' in request.resource.data)
+        && !('lastPaymentId' in request.resource.data)
+        && request.resource.data.archived == false
+        && request.resource.data.debtCents == 0
+        && request.resource.data.pendingInstallments == 0;
+      allow update: if administrator() && validCreditCard(request.resource.data)
+        && resource.data.archived == false
+        && request.resource.data.createdAt == resource.data.createdAt
+        && ((request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'closingDay', 'dueDay', 'archived', 'updatedAt'])
+        && (request.resource.data.archived == false
+          || (resource.data.debtCents == 0 && resource.data.pendingInstallments == 0)))
+          || ('lastPurchaseId' in request.resource.data && purchaseCardUpdate(cardId))
+          || ('lastPaymentId' in request.resource.data && paymentCardUpdate(cardId)));
+      allow delete: if false;
+    }
+
+    function paymentCardUpdate(cardId) {
+      let paymentId = request.resource.data.lastPaymentId;
+      let paymentPath = /databases/$(database)/documents/households/shared/cardPayments/$(paymentId);
+      let effect = paymentEffect(paymentId);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['debtCents', 'pendingInstallments', 'lastPaymentId', 'updatedAt'])
+        && request.resource.data.lastPaymentId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && 'debt' in effect
+        && existsAfter(paymentPath)
+        && getAfter(paymentPath).data.cardId == cardId
+        && getAfter(paymentPath).data.updatedAt == request.time
+        && resource.data.archived == false
+        && request.resource.data.archived == false
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastPaymentId == paymentId
+        && request.resource.data.debtCents == resource.data.debtCents + effect.debt
+        && request.resource.data.debtCents >= 0
+        && request.resource.data.debtCents <= 999999999999
+        && request.resource.data.pendingInstallments == resource.data.pendingInstallments + effect.count
+        && request.resource.data.pendingInstallments >= 0;
+    }
+
+    function purchaseRemaining(data) {
+      let base = int(math.floor(data.totalCents / data.installments));
+      let remainder = data.totalCents % data.installments;
+      return data.totalCents - base * data.previouslyPaid
+        - (data.previouslyPaid < remainder ? data.previouslyPaid : remainder);
+    }
+
+    function purchaseEffect(cardId, purchaseId, after) {
+      let path = /databases/$(database)/documents/households/shared/cardPurchases/$(purchaseId);
+      let present = after ? existsAfter(path) : exists(path);
+      let data = present ? (after ? getAfter(path).data : get(path).data) : {};
+      return present && data.cardId == cardId
+        ? {'debt': purchaseRemaining(data), 'count': data.installments - data.previouslyPaid}
+        : {'debt': 0, 'count': 0};
+    }
+
+    function adjustedPurchaseCard(cardId, purchaseId) {
+      let path = /databases/$(database)/documents/households/shared/creditCards/$(cardId);
+      let before = get(path).data;
+      let after = getAfter(path).data;
+      let previous = purchaseEffect(cardId, purchaseId, false);
+      let next = purchaseEffect(cardId, purchaseId, true);
+      return before.archived == false && after.archived == false
+        && after.lastPurchaseId == purchaseId && after.updatedAt == request.time
+        && after.debtCents == before.debtCents - previous.debt + next.debt
+        && after.pendingInstallments == before.pendingInstallments
+          - previous.count + next.count;
+    }
+
+    function purchaseCardUpdate(cardId) {
+      let id = request.resource.data.lastPurchaseId;
+      let path = /databases/$(database)/documents/households/shared/cardPurchases/$(id);
+      return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['debtCents', 'pendingInstallments', 'lastPurchaseId', 'updatedAt'])
+        && (exists(path) || existsAfter(path))
+        && (!exists(path) || get(path).data.cardId == cardId)
+        && (!existsAfter(path) || (getAfter(path).data.cardId == cardId
+          && getAfter(path).data.updatedAt == request.time))
+        && adjustedPurchaseCard(cardId, id);
+    }
+
+    function validPurchase(data) {
+      return data.keys().hasAll(['cardId', 'description', 'category', 'date', 'totalCents',
+          'installments', 'firstMonth', 'previouslyPaid', 'createdAt', 'updatedAt'])
+        && (!('paidInstallments' in data) || (data.paidInstallments is map
+          && data.paidInstallments.size() <= 400))
+        && data.keys().hasOnly(['cardId', 'description', 'category', 'date', 'totalCents',
+          'installments', 'firstMonth', 'previouslyPaid', 'createdAt', 'updatedAt',
+          'paidInstallments', 'lastPaymentId'])
+        && (!('lastPaymentId' in data) || (data.lastPaymentId is string
+          && data.lastPaymentId.matches('^[a-zA-Z0-9_-]{1,150}$')))
+        && data.cardId is string && data.cardId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && data.description is string && data.description.size() > 0 && data.description.size() <= 200
+        && data.description.matches('.*[^\\s].*')
+        && data.category is string && data.category.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && data.totalCents is int && data.totalCents > 0 && data.totalCents <= 999999999999
+        && data.installments is int && data.installments >= 1 && data.installments <= 120
+        && data.installments <= data.totalCents
+        && data.previouslyPaid is int && data.previouslyPaid >= 0 && data.previouslyPaid <= data.installments
+        && data.date is timestamp && data.date >= timestamp.date(1900, 1, 1)
+        && data.date < timestamp.date(2101, 1, 1)
+        && data.firstMonth is timestamp && data.firstMonth.day() == 1
+        && data.firstMonth == timestamp.date(data.firstMonth.year(), data.firstMonth.month(), 1)
+        && data.firstMonth >= timestamp.date(1900, 1, 1)
+        && data.firstMonth.year() * 12 + data.firstMonth.month() + data.installments - 1 <= 25212
+        && data.firstMonth.year() * 12 + data.firstMonth.month() >= data.date.year() * 12 + data.date.month()
+        && data.createdAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function installmentChangeAllowed(payment, paymentId, key) {
+      let before = resource.data.get('paidInstallments', {});
+      let after = request.resource.data.get('paidInstallments', {});
+      let changes = after.diff(before);
+      return changes.affectedKeys().hasOnly([key])
+        && ((payment.status == 'confirmed'
+            && changes.addedKeys().hasAny([key]) && after[key] == paymentId)
+          || (payment.status == 'cancelled'
+            && changes.removedKeys().hasAny([key]) && before[key] == paymentId));
+    }
+
+    function paymentPurchaseAllowed(purchaseId) {
+      let after = request.resource.data;
+      let paymentId = after.get('lastPaymentId', '');
+      let path = /databases/$(database)/documents/households/shared/cardPayments/$(paymentId);
+      return after.diff(resource.data).affectedKeys().hasOnly(['paidInstallments', 'lastPaymentId', 'updatedAt'])
+        && after.updatedAt == request.time
+        && paymentId != '' && existsAfter(path)
+        && purchaseMatchesPayment(getAfter(path).data, paymentId, purchaseId);
+    }
+
+    function purchaseMatchesPayment(payment, paymentId, purchaseId) {
+      return payment.cardId == resource.data.cardId
+        && payment.updatedAt == request.time
+        && purchaseId in payment.items
+        && installmentChangeAllowed(payment, paymentId, string(payment.items[purchaseId].number));
+    }
+
+    match /households/shared/cardPurchases/{purchaseId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && purchaseId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && validPurchase(request.resource.data)
+        && !('paidInstallments' in request.resource.data)
+        && !('lastPaymentId' in request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && availableCategory(request.resource.data.category, 'expense', true)
+        && adjustedPurchaseCard(request.resource.data.cardId, purchaseId);
+      allow update: if administrator() && validPurchase(request.resource.data)
+        && request.resource.data.cardId == resource.data.cardId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && availableCategory(request.resource.data.category, 'expense',
+          request.resource.data.category != resource.data.category)
+        && (
+          (noPurchasePayments(resource.data)
+            && noPurchasePayments(request.resource.data)
+            && !('lastPaymentId' in request.resource.data)
+            && adjustedPurchaseCard(resource.data.cardId, purchaseId))
+          || paymentPurchaseAllowed(purchaseId)
+        );
+      allow delete: if administrator() && noPurchasePayments(resource.data)
+        && adjustedPurchaseCard(resource.data.cardId, purchaseId);
+    }
+
+    function noPurchasePayments(data) {
+      return !('paidInstallments' in data) || data.paidInstallments.size() == 0;
+    }
+
+    function validPaymentItem(items, key) {
+      let item = items[key];
+      return key.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && item.keys().hasOnly(['number', 'amountCents', 'category', 'description'])
+        && item.number is int && item.number >= 1 && item.number <= 120
+        && item.amountCents is int && item.amountCents > 0 && item.amountCents <= 999999999999
+        && item.category is string && item.category.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && item.description is string && item.description.size() > 0 && item.description.size() <= 200;
+    }
+
+    // Firestore rules cannot iterate. Check each position and reject overflow.
+    function checkedAmount(items, keys, index) {
+      // An invalid item alone exceeds the maximum permitted payment total.
+      return index >= keys.size() ? 0
+        : (validPaymentItem(items, keys[index]) ? items[keys[index]].amountCents : 1000000000000);
+    }
+
+    function validPaymentTotal(items, total) {
+      let keys = items.keys();
+      return keys.size() <= 10 && total == checkedAmount(items, keys, 0)
+        + checkedAmount(items, keys, 1) + checkedAmount(items, keys, 2)
+        + checkedAmount(items, keys, 3) + checkedAmount(items, keys, 4)
+        + checkedAmount(items, keys, 5) + checkedAmount(items, keys, 6)
+        + checkedAmount(items, keys, 7) + checkedAmount(items, keys, 8)
+        + checkedAmount(items, keys, 9);
+    }
+
+    function validPayment(data) {
+      return data.keys().hasAll(['cardId', 'accountId', 'date', 'period', 'totalCents',
+          'items', 'status', 'fingerprint', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['cardId', 'accountId', 'date', 'period', 'totalCents',
+          'items', 'status', 'fingerprint', 'createdAt', 'updatedAt', 'cancelledAt'])
+        && data.cardId is string && data.cardId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && data.accountId is string && data.accountId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && data.date is timestamp
+        && data.date >= timestamp.date(1900, 1, 1) && data.date < timestamp.date(2101, 1, 1)
+        && data.period is string && data.period.matches('^\\d{4}-\\d{2}$')
+        && data.totalCents is int && data.totalCents > 0 && data.totalCents <= 999999999999
+        && data.items is map && data.items.size() >= 1 && data.items.size() <= 400
+        && data.status in ['confirmed', 'cancelled']
+        && data.fingerprint is string && data.fingerprint.size() > 0 && data.fingerprint.size() <= 20000
+        && data.createdAt is timestamp && data.updatedAt == request.time
+        && (!('cancelledAt' in data)
+          || (data.status == 'cancelled' && data.cancelledAt == request.time));
+    }
+
+    function paymentCreateConsistent(paymentId, data) {
+      let accountPath = /databases/$(database)/documents/households/shared/accounts/$(data.accountId);
+      let cardPath = /databases/$(database)/documents/households/shared/creditCards/$(data.cardId);
+      let ready = existsAfter(accountPath) && existsAfter(cardPath);
+      let accountBefore = ready ? get(accountPath).data : {};
+      let accountAfter = ready ? getAfter(accountPath).data : {};
+      let cardBefore = ready ? get(cardPath).data : {};
+      let cardAfter = ready ? getAfter(cardPath).data : {};
+      let itemCount = data.items.size();
+      return ready
+        && accountBefore.archived == false && accountAfter.archived == false
+        && cardBefore.archived == false && cardAfter.archived == false
+        && accountAfter.lastPaymentId == paymentId
+        && accountAfter.balanceOperation == 'cardPayment:' + paymentId
+        && accountAfter.updatedAt == request.time
+        && accountAfter.balanceCents == accountBefore.balanceCents - data.totalCents
+        && cardAfter.lastPaymentId == paymentId
+        && cardAfter.updatedAt == request.time
+        && cardAfter.debtCents == cardBefore.debtCents - data.totalCents
+        && cardAfter.pendingInstallments == cardBefore.pendingInstallments - itemCount;
+    }
+
+    function paymentCancelConsistent(paymentId, before) {
+      let accountPath = /databases/$(database)/documents/households/shared/accounts/$(before.accountId);
+      let cardPath = /databases/$(database)/documents/households/shared/creditCards/$(before.cardId);
+      let ready = existsAfter(accountPath) && existsAfter(cardPath);
+      let accountBefore = ready ? get(accountPath).data : {};
+      let accountAfter = ready ? getAfter(accountPath).data : {};
+      let cardBefore = ready ? get(cardPath).data : {};
+      let cardAfter = ready ? getAfter(cardPath).data : {};
+      let itemCount = before.items.size();
+      return ready
+        && accountBefore.archived == false && accountAfter.archived == false
+        && cardBefore.archived == false && cardAfter.archived == false
+        && accountAfter.lastPaymentId == paymentId
+        && accountAfter.balanceOperation == 'cardPayment:' + paymentId
+        && accountAfter.updatedAt == request.time
+        && accountAfter.balanceCents == accountBefore.balanceCents + before.totalCents
+        && cardAfter.lastPaymentId == paymentId
+        && cardAfter.updatedAt == request.time
+        && cardAfter.debtCents == cardBefore.debtCents + before.totalCents
+        && cardAfter.pendingInstallments == cardBefore.pendingInstallments + itemCount;
+    }
+
+    match /households/shared/cardPayments/{paymentId} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator()
+        && paymentId.matches('^[a-zA-Z0-9_-]{1,150}$')
+        && validPayment(request.resource.data)
+        && request.resource.data.status == 'confirmed'
+        && validPaymentTotal(request.resource.data.items, request.resource.data.totalCents)
+        && !('cancelledAt' in request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && paymentCreateConsistent(paymentId, request.resource.data);
+      allow update: if administrator()
+        && validPayment(request.resource.data)
+        && resource.data.status == 'confirmed'
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'cancelledAt', 'updatedAt'])
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.cancelledAt == request.time
+        && paymentCancelConsistent(paymentId, resource.data);
+      allow delete: if false;
+    }
+
+    match /households/shared/{document=**} {
+      allow read: if approvedIdentity() && authorizedMember();
+      // Each implemented module grants its own validated writes above.
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
