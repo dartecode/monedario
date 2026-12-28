@@ -49,7 +49,7 @@ class CreditCardsScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('¿Anular pago de tarjeta?'),
         content: Text(
-          'Se devolverán ${Usd.format(payment.totalCents)} a la cuenta bancaria y las cuotas volverán a estar pendientes. El pago dejará de contarse como gasto.',
+          'La cuenta recuperará ${Usd.format(payment.totalCents)}. Las cuotas quedarán pendientes y el pago dejará de contar como gasto.',
         ),
         actions: [
           TextButton(
@@ -117,7 +117,9 @@ class CreditCardsScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('¿Eliminar compra?'),
         content: Text(
-          'Se eliminará «${purchase.description}» y se retirarán ${Usd.format(purchase.remainingCents)} de la deuda y ${purchase.pendingInstallments} cuotas pendientes. Tus saldos bancarios no cambiarán.',
+          'Eliminarás "${purchase.description}" y sus cuotas pendientes. '
+          'La deuda bajará ${Usd.format(purchase.remainingCents)}. '
+          'Tus saldos bancarios no cambiarán.',
         ),
         actions: [
           TextButton(
@@ -168,7 +170,7 @@ class CreditCardsScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text('¿Archivar tarjeta?'),
         content: Text(
-          '${card.name} dejará de admitir nuevas operaciones. Su información histórica se conservará.',
+          'Ya no podrás registrar operaciones en ${card.name}. Podrás consultar el historial.',
         ),
         actions: [
           TextButton(
@@ -205,7 +207,7 @@ class CreditCardsScreen extends StatelessWidget {
               children: [
                 const PageHeading(
                   title: 'Tus tarjetas',
-                  subtitle: 'Compras, cuotas y fechas de tus tarjetas.',
+                  subtitle: 'Compras, cuotas y vencimientos',
                 ),
                 const SizedBox(height: 24),
                 BalanceCard(
@@ -213,7 +215,8 @@ class CreditCardsScreen extends StatelessWidget {
                   value: model.totalDebtCents == null
                       ? '—'
                       : Usd.format(model.totalDebtCents!),
-                  caption: 'Separada del saldo de tus cuentas bancarias',
+                  caption:
+                      'La deuda no reduce tu saldo bancario hasta que pagas.',
                 ),
                 if (model.loading) ...[
                   const SizedBox(height: 16),
@@ -222,7 +225,7 @@ class CreditCardsScreen extends StatelessWidget {
                 if (model.role == UserRole.viewer) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'El administrador gestiona las tarjetas. Puedes consultar toda su información.',
+                    'Solo el administrador puede modificar las tarjetas.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -256,17 +259,10 @@ class CreditCardsScreen extends StatelessWidget {
                     model.active.isEmpty)
                   AppEmptyState(
                     icon: Icons.credit_card_rounded,
-                    title: 'Tu primera tarjeta, en un solo lugar',
+                    title: 'No hay tarjetas activas',
                     message: model.role == UserRole.admin
-                        ? 'Agrega su nombre y las fechas que aparecen en tu estado de cuenta.'
-                        : 'Las tarjetas aparecerán aquí cuando el administrador las agregue.',
-                    action: model.canWrite
-                        ? FilledButton.icon(
-                            onPressed: () => _edit(context),
-                            icon: const Icon(Icons.add),
-                            label: const Text('Crear primera tarjeta'),
-                          )
-                        : null,
+                        ? 'Indica el nombre de la tarjeta y los días de corte y vencimiento.'
+                        : 'El administrador puede agregar una tarjeta.',
                   ),
                 for (final card in model.active) _card(context, card),
                 if (model.archived.isNotEmpty) ...[
@@ -353,7 +349,7 @@ class CreditCardsScreen extends StatelessWidget {
               style: theme.textTheme.headlineSmall,
             ),
             Text(
-              '${card.pendingInstallments} cuotas pendientes',
+              'Cuotas pendientes: ${card.pendingInstallments}',
               style: theme.textTheme.bodySmall,
             ),
             const Divider(),
@@ -376,7 +372,7 @@ class CreditCardsScreen extends StatelessWidget {
             if (!card.archived) ...[
               const SizedBox(height: 12),
               Text(
-                'Calendario del próximo corte; no es un pago confirmado.',
+                'Estas fechas indican el próximo corte. El pago requiere confirmación.',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -409,7 +405,7 @@ class CreditCardsScreen extends StatelessWidget {
             ],
             if (model.purchasesFromCache && !model.purchasesLoading)
               Text(
-                'Compras guardadas en este dispositivo · pendiente de sincronización.',
+                'Compras pendientes de sincronización.',
                 style: theme.textTheme.bodySmall,
               ),
             if (!model.purchasesLoading &&
@@ -436,7 +432,7 @@ class CreditCardsScreen extends StatelessWidget {
             ],
             if (model.paymentsFromCache && !model.paymentsLoading)
               Text(
-                'Pagos locales · pendiente de sincronización.',
+                'Pagos pendientes de sincronización.',
                 style: theme.textTheme.bodySmall,
               ),
             for (final payment in model.paymentsFor(card.id))

@@ -141,7 +141,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 8),
               Text(
                 showReport
-                    ? '${report.movementCount} movimientos en el período. Saldos iniciales y transferencias excluidos.'
+                    ? '${report.movementCount} ${report.movementCount == 1 ? 'movimiento' : 'movimientos'} en el período. El resumen excluye saldos iniciales y transferencias.'
                     : 'Esperando los movimientos para calcular el resumen.',
                 style: theme.textTheme.bodySmall,
               ),
@@ -249,7 +249,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         _MonthlyChart(months: report.months),
                         const SizedBox(height: 8),
                         Text(
-                          'Ingresos menos gastos; no es el saldo bancario.',
+                          'Ingresos menos gastos del período. El saldo bancario puede ser distinto.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

@@ -38,7 +38,7 @@ class HomeScreen extends StatelessWidget {
                       (model.error != null && model.accounts.isEmpty)
                   ? '—'
                   : Usd.format(model.totalCents),
-              caption: 'Saldo de hoy · incluye transferencias',
+              caption: 'Suma de las cuentas activas',
             ),
             if (model.loading) ...[
               const SizedBox(height: 16),
@@ -75,7 +75,7 @@ class HomeScreen extends StatelessWidget {
             _HomeLink(
               icon: Icons.account_balance_wallet_outlined,
               title: 'Ver cuentas',
-              subtitle: 'Saldos e historial de tus bancos',
+              subtitle: 'Saldo e historial de cada cuenta',
               onTap: onOpenAccounts,
             ),
             const SizedBox(height: 12),
@@ -89,7 +89,7 @@ class HomeScreen extends StatelessWidget {
             _HomeLink(
               icon: Icons.pie_chart_outline_rounded,
               title: 'Ver resumen',
-              subtitle: 'Gráficos y categorías del período',
+              subtitle: 'Ingresos y gastos por categoría',
               onTap: onOpenSummary,
             ),
           ],
@@ -100,7 +100,7 @@ class HomeScreen extends StatelessWidget {
 
   String _syncLabel() {
     if (profileFromCache || model.fromCache) {
-      return 'Datos locales · pendiente de sincronización.';
+      return 'Datos del dispositivo. Sincronización pendiente.';
     }
     final date = model.lastServerUpdate;
     if (date == null) return 'Esperando confirmación del servidor.';

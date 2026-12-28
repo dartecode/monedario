@@ -116,8 +116,9 @@ class _MovementsScreenState extends State<MovementsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Eliminar movimiento?'),
-        content: const Text(
-          'Se revertirá su efecto en el saldo de la cuenta. Esta acción no se puede deshacer.',
+        content: Text(
+          'El saldo ${movement.type == MovementType.income ? 'bajará' : 'subirá'} ${Usd.format(movement.amountCents)}. '
+          'Esta acción no se puede deshacer.',
         ),
         actions: [
           TextButton(
@@ -209,8 +210,9 @@ class _MovementsScreenState extends State<MovementsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Eliminar transferencia?'),
-        content: const Text(
-          'Se revertirá su efecto en ambas cuentas. Esta acción no se puede deshacer.',
+        content: Text(
+          'La cuenta de destino devolverá ${Usd.format(transfer.amountCents)} a la cuenta de origen. '
+          'Esta acción no se puede deshacer.',
         ),
         actions: [
           TextButton(
@@ -250,7 +252,7 @@ class _MovementsScreenState extends State<MovementsScreen> {
               children: [
                 const PageHeading(
                   title: 'Tu actividad',
-                  subtitle: 'Cada ingreso, gasto y transferencia.',
+                  subtitle: 'Ingresos, gastos y transferencias',
                 ),
                 const SizedBox(height: 24),
                 DropdownButtonFormField<String>(
@@ -312,10 +314,14 @@ class _MovementsScreenState extends State<MovementsScreen> {
                     _history.groups.isEmpty) ...[
                   AppEmptyState(
                     icon: Icons.receipt_long_outlined,
-                    title: 'Todavía no hay movimientos.',
-                    message: widget.accounts.any((a) => !a.archived)
-                        ? 'Aquí aparecerán los ingresos, gastos y transferencias de tus cuentas.'
-                        : 'Primero agrega una cuenta bancaria para registrar ingresos y gastos.',
+                    title: 'No hay movimientos',
+                    message: switch (_accountId) {
+                      String() => 'Elige "Todas las cuentas" para ver el historial completo.',
+                      null when !widget.accounts.any((a) => !a.archived) => 'Para registrar ingresos y gastos necesitas una cuenta activa.',
+                      null when _canWrite =>
+                        'Pulsa + para registrar un ingreso o un gasto.',
+                      null => null,
+                    },
                   ),
                 ],
                 MovementHistory(

@@ -262,7 +262,7 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Mes de vencimiento de la primera cuota del plan original. La propuesta según el corte se puede corregir, incluso para compras del día del corte.',
+                  'Verifica el mes de la primera cuota del plan original. Puedes cambiarlo si el corte de tu tarjeta indica otro mes.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -292,7 +292,7 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Son antecedentes: no se descontarán del saldo inicial ni se registrarán como nuevos gastos.',
+                    'Las cuotas ya pagadas no reducen el saldo inicial ni cuentan como gastos nuevos.',
                   ),
                 ],
                 if (validPlan) ...[
@@ -308,7 +308,7 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           Text(
-                            '${preview.pendingInstallments} cuotas pendientes',
+                            'Cuotas pendientes: ${preview.pendingInstallments}',
                           ),
                           if (preview.pendingInstallments > 0)
                             Text(

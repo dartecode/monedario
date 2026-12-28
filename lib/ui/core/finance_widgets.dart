@@ -3,21 +3,23 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 
 class PageHeading extends StatelessWidget {
-  const PageHeading({super.key, required this.title, required this.subtitle});
+  const PageHeading({super.key, required this.title, this.subtitle});
   final String title;
-  final String subtitle;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(title, style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 4),
-      Text(
-        subtitle,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
+      if (subtitle case final text?) ...[
+        const SizedBox(height: 4),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ],
     ],
   );
 }
@@ -137,13 +139,11 @@ class AppEmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.message,
-    this.action,
+    this.message,
   });
   final IconData icon;
   final String title;
-  final String message;
-  final Widget? action;
+  final String? message;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -157,14 +157,16 @@ class AppEmptyState extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        const SizedBox(height: 8),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-        ),
-        if (action != null) ...[const SizedBox(height: 24), action!],
+        if (message case final text?) ...[
+          const SizedBox(height: 8),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     ),
   );

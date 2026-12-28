@@ -260,6 +260,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('No hay tarjetas activas'), findsOneWidget);
+      expect(find.byIcon(Icons.add), findsOneWidget);
       await tester.tap(find.text('Agregar tarjeta'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Guardar tarjeta'));

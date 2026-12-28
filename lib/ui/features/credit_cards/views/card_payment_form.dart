@@ -148,7 +148,7 @@ class _CardPaymentFormState extends State<CardPaymentForm> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.calendar_today_outlined),
                   label: Text(
-                    'Fecha real: ${_date.day}/${_date.month}/${_date.year}',
+                    'Fecha de pago: ${_date.day}/${_date.month}/${_date.year}',
                   ),
                   onPressed: _saving
                       ? null
@@ -197,7 +197,7 @@ class _CardPaymentFormState extends State<CardPaymentForm> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Se descontará este total de la cuenta elegida. El gasto se reconocerá en la fecha real y en las categorías de las compras. No se admiten pagos parciales.',
+                  'La cuenta elegida cubrirá el total. No puedes pagar una parte. El gasto contará en la fecha de pago y conservará las categorías de las compras.',
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),

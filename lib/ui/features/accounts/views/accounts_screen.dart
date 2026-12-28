@@ -167,8 +167,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
       builder: (context) => AlertDialog(
         title: const Text('¿Archivar cuenta?'),
         content: Text(
-          '${account.name} dejará de admitir operaciones. '
-          'Su información histórica se conservará.',
+          'Ya no podrás registrar operaciones en ${account.name}. '
+          'Podrás consultar el historial.',
         ),
         actions: [
           TextButton(
@@ -464,10 +464,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
             key: const PageStorageKey('accounts'),
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 104),
             children: [
-              const PageHeading(
-                title: 'Tus cuentas',
-                subtitle: 'Tu dinero, en un solo lugar',
-              ),
+              const PageHeading(title: 'Tus cuentas'),
               const SizedBox(height: 24),
               Card.filled(
                 child: Padding(
@@ -538,7 +535,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
               if (widget.role == UserRole.viewer) ...[
                 const SizedBox(height: 8),
                 const Text(
-                  'Puedes consultar las cuentas. El administrador gestiona los cambios.',
+                  'Solo el administrador puede modificar las cuentas.',
                 ),
               ],
               const SizedBox(height: 32),
@@ -576,17 +573,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                   _model.active.isEmpty)
                 AppEmptyState(
                   icon: Icons.account_balance_outlined,
-                  title: 'El hogar comienza con su primera cuenta.',
+                  title: 'No hay cuentas activas',
                   message: widget.role == UserRole.admin
-                      ? 'Agrega tu banco y el saldo con el que empezarás. El saldo inicial no se cuenta como ingreso.'
-                      : 'Las cuentas aparecerán aquí cuando el administrador las agregue.',
-                  action: _canWrite
-                      ? FilledButton.icon(
-                          onPressed: () => _edit(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Crear primera cuenta'),
-                        )
-                      : null,
+                      ? 'Elige un banco e indica el saldo inicial. Ese saldo no cuenta como ingreso.'
+                      : 'El administrador puede agregar una cuenta.',
                 ),
               for (final account in _model.active) _accountCard(account),
               if (_model.archived.isNotEmpty) ...[

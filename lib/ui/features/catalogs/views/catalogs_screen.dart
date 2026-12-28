@@ -127,19 +127,14 @@ class CatalogsScreen extends StatelessWidget {
             PageHeading(
               title: isBank ? 'Tus bancos' : 'Tus categorías',
               subtitle: isBank
-                  ? 'Organiza las entidades de tus cuentas.'
-                  : 'Dale un lugar a cada movimiento.',
+                  ? 'Los bancos desactivados siguen en las cuentas existentes.'
+                  : 'Los movimientos conservan su categoría aunque la desactives.',
             ),
             const SizedBox(height: 24),
             FilledButton.icon(
               onPressed: enabled ? () => _edit(context, isBank: isBank) : null,
               icon: const Icon(Icons.add),
               label: Text(isBank ? 'Agregar banco' : 'Agregar categoría'),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Los elementos desactivados conservan sus referencias históricas.',
-              style: TextStyle(fontSize: 12, color: AppColors.secondary),
             ),
             const SizedBox(height: 16),
             if (isBank)

@@ -57,12 +57,12 @@ class AuthGate extends StatelessWidget {
                           const AppLogo(size: 96),
                           const SizedBox(height: 24),
                           Text(
-                            'Tus finanzas, juntos',
+                            'Finanzas del hogar',
                             style: Theme.of(context).textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'Ingresa con tu cuenta Google autorizada.',
+                            'Usa la cuenta de Google autorizada para tu hogar.',
                           ),
                           const SizedBox(height: 24),
                           FilledButton.icon(
@@ -77,9 +77,7 @@ class AuthGate extends StatelessWidget {
                           Icon(Icons.lock_outline, size: 56),
                           SizedBox(height: 16),
                           Text('Cuenta no autorizada'),
-                          Text(
-                            'Ingresa con una de las dos cuentas habilitadas para Monedario.',
-                          ),
+                          Text('Cierra sesión y elige una cuenta autorizada.'),
                         ],
                       ),
                       AuthStatus.pending => Column(
@@ -90,12 +88,12 @@ class AuthGate extends StatelessWidget {
                           const SizedBox(height: 8),
                           Text(user?.email ?? ''),
                           const Text(
-                            'Configura el documento de usuario con este UID en Firestore:',
+                            'Comparte este identificador con quien administra el acceso en Firestore.',
                           ),
                           SelectableText(user?.id ?? ''),
                           if (state.fromCache)
                             const Text(
-                              'Mostrando información local; esperando verificación del servidor.',
+                              'Ves los datos guardados en este dispositivo. Falta la verificación del servidor.',
                             ),
                         ],
                       ),

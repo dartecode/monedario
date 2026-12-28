@@ -191,7 +191,7 @@ class _TransferFormState extends State<TransferForm> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Se descontará del origen y se sumará al destino. No se registra como ingreso ni gasto.',
+              'El importe sale de la cuenta de origen y entra en la de destino. La transferencia no cuenta como ingreso ni como gasto.',
             ),
             if (_error != null) ...[
               const SizedBox(height: 16),

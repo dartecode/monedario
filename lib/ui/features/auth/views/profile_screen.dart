@@ -31,10 +31,7 @@ class ProfileScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
           children: [
-            const PageHeading(
-              title: 'Tu espacio',
-              subtitle: 'Las finanzas del hogar, juntos.',
-            ),
+            const PageHeading(title: 'Cuenta y permisos'),
             const SizedBox(height: 24),
             Card.filled(
               child: Padding(
