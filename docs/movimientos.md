@@ -67,6 +67,6 @@ Verificación manual con dos dispositivos o sesiones:
 
 Las pruebas automatizadas cubren aritmética exacta, cambios de tipo/cuenta, reversión al eliminar, errores y permisos del ViewModel, validaciones e interacción del formulario, y la integridad de las operaciones desde el backend con el emulador de Firestore.
 
-## Pendiente en otros módulos
+## Integraciones
 
-Gastos pendientes/recurrentes, tarjetas y pagos. El [dashboard por período y cuenta](dashboard.md) ya está disponible en Inicio y se actualiza al registrar, editar o eliminar movimientos.
+Los [gastos recurrentes](gastos-recurrentes.md) y [pagos de tarjetas](pagos-de-tarjetas.md) aparecen en el historial al confirmar el pago. El [dashboard por período y cuenta](dashboard.md) ya está disponible en Inicio y se actualiza al registrar, editar o eliminar movimientos.

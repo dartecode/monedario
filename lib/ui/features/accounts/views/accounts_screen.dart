@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:monedario/data/repositories/recurring_repository.dart';
+import 'package:monedario/ui/features/recurring/view_models/recurring_view_model.dart';
+import 'package:monedario/ui/features/recurring/views/recurring_screen.dart';
+
 import 'package:monedario/ui/core/safe_sheet.dart';
 import 'package:monedario/ui/core/catalog_scope.dart';
 import 'package:monedario/ui/core/finance_widgets.dart';
@@ -48,6 +52,7 @@ class AccountsScreen extends StatefulWidget {
     required this.accountsRepository,
     required this.catalogsRepository,
     required this.movementsRepository,
+    this.recurringRepository,
     required this.transfersRepository,
     required this.creditCardsRepository,
     required this.cardPurchasesRepository,
@@ -63,6 +68,7 @@ class AccountsScreen extends StatefulWidget {
   final String? sessionError;
   final AccountsRepository accountsRepository;
   final CatalogsRepository catalogsRepository;
+  final RecurringRepository? recurringRepository;
   final MovementsRepository movementsRepository;
   final TransfersRepository transfersRepository;
   final CreditCardsRepository creditCardsRepository;
@@ -110,6 +116,14 @@ class _AccountsScreenState extends State<AccountsScreen> {
     accountsModel: _model,
     movementsModel: _movements,
   );
+  late final _recurring = widget.recurringRepository == null
+      ? null
+      : RecurringViewModel(
+          widget.recurringRepository!,
+          _movements,
+          () => _canRegister,
+        );
+  bool _showRecurring = false;
   int _section = 0;
   bool _showCreditCards = false;
   int _filterRequest = 0;
@@ -131,6 +145,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
 
   @override
   void dispose() {
+    _recurring?.dispose();
     _dashboard.dispose();
     _model.dispose();
     _catalogs.dispose();
@@ -288,8 +303,24 @@ class _AccountsScreenState extends State<AccountsScreen> {
         _movements,
         _transfers,
         _creditCards,
+        ?_recurring,
       ]),
       builder: (context, _) {
+        final recurring = _recurring;
+        if (_showRecurring && recurring != null) {
+          void back() => setState(() => _showRecurring = false);
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) back();
+            },
+            child: RecurringScreen(
+              model: recurring,
+              accounts: _model,
+              onBack: back,
+            ),
+          );
+        }
         final titles = [
           'Monedario',
           _showCreditCards ? 'Tarjetas y créditos' : 'Cuentas bancarias',
@@ -397,6 +428,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 index: _section,
                 children: [
                   HomeScreen(
+                    onOpenRecurring: recurring == null
+                        ? null
+                        : () => setState(() => _showRecurring = true),
+                    nextDue: recurring?.pending.firstOrNull,
                     model: _model,
                     profileFromCache: widget.profileFromCache,
                     sessionError: widget.sessionError,

@@ -78,5 +78,4 @@ Las pruebas automatizadas cubren centavos, fechas límite, años bisiestos, camb
 
 La [configuración de tarjetas](tarjetas-de-credito.md), las compras, cuotas y
 [pagos globales del período](pagos-de-tarjetas.md) están implementados en Cuentas.
-Continúan pendientes los gastos recurrentes y la integración de próximos vencimientos
-en el dashboard.
+Inicio muestra el primer [gasto recurrente](gastos-recurrentes.md) pendiente. Queda pendiente la vista conjunta de próximos vencimientos.

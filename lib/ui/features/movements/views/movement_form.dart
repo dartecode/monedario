@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'package:monedario/domain/models/recurring_expense.dart';
+
 import 'package:monedario/ui/core/safe_sheet.dart';
 import 'package:monedario/ui/core/catalog_scope.dart';
 import 'package:monedario/domain/models/account.dart';
@@ -18,12 +20,14 @@ class MovementForm extends StatefulWidget {
     required this.accounts,
     required this.canWrite,
     this.movement,
+    this.due,
     this.initialAccountId,
   });
 
   final MovementsViewModel model;
   final List<BankAccount> accounts;
   final bool Function() canWrite;
+  final ExpenseDue? due;
   final Movement? movement;
   final String? initialAccountId;
 
@@ -33,19 +37,23 @@ class MovementForm extends StatefulWidget {
 
 class _MovementFormState extends State<MovementForm> {
   final _form = GlobalKey<FormState>();
-  late final _id = widget.movement?.id ?? widget.model.newId();
+  late final _id =
+      widget.due?.id ?? widget.movement?.id ?? widget.model.newId();
   late final _amount = TextEditingController(
-    text: widget.movement == null
+    text: widget.due?.series.amountCents != null
+        ? Usd.format(widget.due!.series.amountCents!).substring(1)
+        : widget.movement == null
         ? ''
         : Usd.format(widget.movement!.amountCents).substring(1),
   );
   late final _description = TextEditingController(
-    text: widget.movement?.description,
+    text: widget.due?.series.name ?? widget.movement?.description,
   );
   late MovementType _type = widget.movement?.type ?? MovementType.expense;
   late String? _accountId =
       widget.movement?.accountId ?? widget.initialAccountId;
-  late MovementCategory? _category = widget.movement?.category;
+  late MovementCategory? _category =
+      widget.due?.series.category ?? widget.movement?.category;
   late DateTime _date =
       widget.movement?.date ?? DateUtils.dateOnly(DateTime.now());
   bool _saving = false;
@@ -111,33 +119,38 @@ class _MovementFormState extends State<MovementForm> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.movement == null
+                widget.due != null
+                    ? 'Pagar ${widget.due!.series.name}'
+                    : widget.movement == null
                     ? 'Nuevo movimiento'
                     : 'Editar movimiento',
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 24),
-              SegmentedButton<MovementType>(
-                segments: const [
-                  ButtonSegment(
-                    value: MovementType.expense,
-                    label: Text('Gasto'),
-                    icon: Icon(Icons.arrow_upward),
-                  ),
-                  ButtonSegment(
-                    value: MovementType.income,
-                    label: Text('Ingreso'),
-                    icon: Icon(Icons.arrow_downward),
-                  ),
-                ],
-                selected: {_type},
-                onSelectionChanged: _saving
-                    ? null
-                    : (types) => setState(() {
-                        _type = types.single;
-                        _category = null;
-                      }),
-              ),
+              if (widget.due != null)
+                Text('Vencimiento · ${movementDateLabel(widget.due!.date)}'),
+              if (!_id.startsWith('rec_'))
+                SegmentedButton<MovementType>(
+                  segments: const [
+                    ButtonSegment(
+                      value: MovementType.expense,
+                      label: Text('Gasto'),
+                      icon: Icon(Icons.arrow_upward),
+                    ),
+                    ButtonSegment(
+                      value: MovementType.income,
+                      label: Text('Ingreso'),
+                      icon: Icon(Icons.arrow_downward),
+                    ),
+                  ],
+                  selected: {_type},
+                  onSelectionChanged: _saving
+                      ? null
+                      : (types) => setState(() {
+                          _type = types.single;
+                          _category = null;
+                        }),
+                ),
               const SizedBox(height: 24),
               DropdownButtonFormField<String>(
                 initialValue: _accountId,
@@ -233,7 +246,11 @@ class _MovementFormState extends State<MovementForm> {
                         }
                       },
                 icon: const Icon(Icons.calendar_today_outlined),
-                label: Text('Fecha: ${movementDateLabel(_date)}'),
+                label: Text(
+                  widget.due == null
+                      ? 'Fecha: ${movementDateLabel(_date)}'
+                      : 'Fecha de pago · ${movementDateLabel(_date)}',
+                ),
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -261,7 +278,13 @@ class _MovementFormState extends State<MovementForm> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(_saving ? 'Guardando…' : 'Guardar movimiento'),
+                child: Text(
+                  _saving
+                      ? 'Guardando…'
+                      : widget.due == null
+                      ? 'Guardar movimiento'
+                      : 'Confirmar pago',
+                ),
               ),
               TextButton(
                 onPressed: _saving ? null : () => Navigator.pop(context),

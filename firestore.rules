@@ -293,13 +293,42 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /households/shared/recurringExpenses/{id} {
+      allow read: if approvedIdentity() && authorizedMember();
+      allow create: if administrator() && id.matches('[a-zA-Z0-9-]{1,100}')
+        && request.resource.data.keys().hasOnly(['name','category','frequency','amountCents','firstDue','status','updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.name.matches('.*[^\\s].*')
+        && request.resource.data.category is string
+        && availableCategory(request.resource.data.category, 'expense', true)
+        && request.resource.data.frequency in ['weekly','monthly','yearly']
+        && (request.resource.data.amountCents == null || (request.resource.data.amountCents is int
+          && request.resource.data.amountCents > 0 && request.resource.data.amountCents <= 999999999999))
+        && request.resource.data.firstDue is timestamp
+        && request.resource.data.firstDue >= timestamp.date(1900,1,1)
+        && request.resource.data.firstDue < timestamp.date(2101,1,1)
+        && request.resource.data.status == 'active' && request.resource.data.updatedAt == request.time;
+      allow update: if administrator() && resource.data.status != 'ended'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.status in ['active','paused','ended']
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function activeRecurrence(id) {
+      return !id.matches('rec_.*') || (id.matches('rec_[a-zA-Z0-9-]+_[0-9]{8}')
+        && get(/databases/$(database)/documents/households/shared/recurringExpenses/$(id.split('_')[1])).data.status == 'active');
+    }
+
     match /households/shared/movements/{movementId} {
       allow read: if approvedIdentity() && authorizedMember();
       allow create: if administrator() && validMovement(request.resource.data)
+        && (!movementId.matches('rec_.*') || request.resource.data.type == 'expense')
+        && activeRecurrence(movementId)
         && availableCategory(request.resource.data.category, request.resource.data.type, true)
         && request.resource.data.createdAt == request.time
         && adjustedAccount(request.resource.data.accountId, movementId);
       allow update: if administrator() && validMovement(request.resource.data)
+        && (!movementId.matches('rec_.*') || request.resource.data.type == 'expense')
         && availableCategory(request.resource.data.category, request.resource.data.type,
           request.resource.data.category != resource.data.category || request.resource.data.type != resource.data.type)
         && request.resource.data.createdAt == resource.data.createdAt

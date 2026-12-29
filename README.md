@@ -71,5 +71,5 @@ transferencias, catálogos, dashboards, perfil,
 eliminación e incorporación de compras anteriores, y
 [pagos globales de tarjetas](docs/pagos-de-tarjetas.md), con anulación y gastos por categoría.
 
-La siguiente etapa funcional es gastos recurrentes; después, recordatorios.
+Desde Inicio se gestionan los [gastos recurrentes](docs/gastos-recurrentes.md) y sus avisos locales.
 Los requisitos están en [Requisitos de Monedario](docs/requisitos.md).

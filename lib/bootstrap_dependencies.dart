@@ -7,6 +7,7 @@ import 'data/repositories/accounts_repository.dart';
 import 'data/repositories/auth_repository.dart';
 import 'data/repositories/catalogs_repository.dart';
 import 'data/repositories/movements_repository.dart';
+import 'data/repositories/recurring_repository.dart';
 import 'data/repositories/transfers_repository.dart';
 import 'data/repositories/credit_cards_repository.dart';
 import 'data/repositories/card_purchases_repository.dart';
@@ -26,6 +27,7 @@ AppDependencies createFirebaseDependencies() {
     ),
     accounts: FirestoreAccountsRepository(store),
     catalogs: FirestoreCatalogsRepository(store),
+    recurring: RecurringRepository(store),
     movements: FirestoreMovementsRepository(store),
     transfers: FirestoreTransfersRepository(store),
     creditCards: FirestoreCreditCardsRepository(store),

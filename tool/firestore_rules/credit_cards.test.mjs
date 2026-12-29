@@ -360,3 +360,35 @@ test('store credit accepts a monthly installment and debits the bank atomically'
   assert.equal((await getDoc(credit)).data().debtCents, 3333);
   assert.equal((await getDoc(doc(admin, bankPath))).data().balanceCents, 6667);
 });
+
+test('recurring bills require an admin, active series and atomic debit', async () => {
+  const series = 'households/shared/recurringExpenses/water';
+  const ref = doc(admin, series);
+  const data = {name:'Agua', category:'housing', frequency:'monthly', amountCents:null,
+    firstDue:Timestamp.fromDate(new Date('2026-02-01')), status:'active', updatedAt:serverTimestamp()};
+  await assertFails(setDoc(doc(viewer, series), data));
+  await assertFails(setDoc(ref, {...data, amountCents:0}));
+  await assertFails(setDoc(ref, {...data, category:'salary'}));
+  await assertSucceeds(setDoc(ref,data));
+  await assertSucceeds(getDoc(doc(viewer,series)));
+  await assertFails(updateDoc(ref,{frequency:'daily',updatedAt:serverTimestamp()}));
+  const account = doc(admin,'households/shared/accounts/bank');
+  await assertSucceeds(setDoc(account,{name:'Banco',bankId:'produbanco',currency:'USD',initialBalanceCents:5000,
+    balanceCents:5000,archived:false,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+  const pay = (date,balanceCents) => {
+    const id = 'rec_water_' + date;
+    const batch = writeBatch(admin);
+    batch.set(doc(admin,'households/shared/movements/' + id), {
+      type:'expense', accountId:'bank', category:'housing', amountCents:1000, description:'Agua',
+      date:Timestamp.now(), createdAt:serverTimestamp(), updatedAt:serverTimestamp()});
+    batch.update(account,{balanceCents,lastMovementId:id,balanceOperation:'movement:' + id,updatedAt:serverTimestamp()});
+    return batch.commit();
+  };
+  await assertFails(pay('20260201',5000));
+  await assertSucceeds(pay('20260201',4000));
+  await assertFails(pay('20260201',3000));
+  await assertSucceeds(updateDoc(ref,{status:'paused',updatedAt:serverTimestamp()}));
+  await assertFails(pay('20260301',3000));
+  await assertSucceeds(updateDoc(ref,{status:'ended',updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(ref,{status:'active',updatedAt:serverTimestamp()}));
+});

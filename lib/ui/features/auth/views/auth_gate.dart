@@ -33,6 +33,7 @@ class AuthGate extends StatelessWidget {
           accountsRepository: dependencies.accounts,
           catalogsRepository: dependencies.catalogs,
           movementsRepository: dependencies.movements,
+          recurringRepository: dependencies.recurring,
           transfersRepository: dependencies.transfers,
           creditCardsRepository: dependencies.creditCards,
           cardPurchasesRepository: dependencies.cardPurchases,

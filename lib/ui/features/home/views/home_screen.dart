@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import 'package:monedario/domain/models/recurring_expense.dart';
+import 'package:monedario/ui/features/movements/views/movement_form.dart';
 import 'package:monedario/domain/models/account.dart';
 import 'package:monedario/ui/core/finance_widgets.dart';
 import 'package:monedario/ui/features/accounts/view_models/accounts_view_model.dart';
@@ -12,6 +15,8 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenMovements,
     required this.onOpenSummary,
     this.sessionError,
+    this.onOpenRecurring,
+    this.nextDue,
   });
 
   final AccountsViewModel model;
@@ -20,6 +25,8 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenMovements;
   final VoidCallback onOpenSummary;
   final String? sessionError;
+  final ExpenseDue? nextDue;
+  final VoidCallback? onOpenRecurring;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -86,6 +93,17 @@ class HomeScreen extends StatelessWidget {
               onTap: onOpenMovements,
             ),
             const SizedBox(height: 12),
+            if (onOpenRecurring != null) ...[
+              _HomeLink(
+                icon: Icons.event_repeat_outlined,
+                title: 'Gastos recurrentes',
+                subtitle: nextDue == null
+                    ? 'Gestionar pagos y vencimientos'
+                    : '${nextDue!.series.name} · ${movementDateLabel(nextDue!.date)}',
+                onTap: onOpenRecurring!,
+              ),
+              const SizedBox(height: 12),
+            ],
             _HomeLink(
               icon: Icons.pie_chart_outline_rounded,
               title: 'Ver resumen',
