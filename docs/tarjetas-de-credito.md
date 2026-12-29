@@ -1,8 +1,8 @@
-# Tarjetas de crédito: configuración y calendario
+# Tarjetas y créditos de almacén
 
 ## Acceso y alcance
 
-En **Cuentas → Tarjetas de crédito** ambos usuarios pueden consultar las tarjetas.
+En **Cuentas → Tarjetas y créditos** ambos usuarios pueden consultar las tarjetas.
 El administrador puede crearlas, editar su nombre y días de corte/vencimiento,
 y archivarlas únicamente si no tienen deuda ni cuotas pendientes.
 
@@ -14,6 +14,27 @@ Esta etapa implementa TAR-01 a TAR-04 en cuanto a configuración, consulta y
 archivo. También están implementadas las [compras con tarjeta y cuotas](compras-con-tarjeta.md),
 incluidas compras anteriores, y el [pago global del período con anulación](pagos-de-tarjetas.md).
 
+## Créditos de almacén
+
+En **Cuentas → Tarjetas y créditos → Agregar crédito de almacén**, indica el
+nombre del almacén y el día de vencimiento mensual. **Guardar y agregar cuotas**
+guarda el almacén y abre el formulario de compra. Si lo cierras, puedes volver a
+abrirlo desde **Registrar compra** en ese almacén.
+
+Ingresa la suma de todas las cuotas del plan, incluidos los intereses pactados.
+La aplicación reparte el total en cuotas mensuales y asigna los centavos
+sobrantes a las primeras. Verifica el mes de la primera cuota original y marca
+cuántas ya pagaste. Por ejemplo, para 12 cuotas de $50 con 3 ya pagadas,
+registra $600 y 3 cuotas pagadas. Quedarán 9 cuotas y $450 de deuda.
+
+**Pagar cuotas** reúne las cuotas pendientes de las compras del mismo almacén
+para el mes elegido. Al confirmar, se descuenta el total de la cuenta bancaria
+seleccionada. La fecha visible en el almacén corresponde a la cuota pendiente
+más antigua, incluso si ya venció.
+
+Antes de usar esta versión, publica las reglas de Firestore actualizadas.
+Las tarjetas existentes conservan su día de corte y no requieren migración.
+
 ## Datos
 
 Colección: `households/shared/creditCards/{cardId}`.
@@ -21,7 +42,7 @@ Colección: `households/shared/creditCards/{cardId}`.
 | Campo | Tipo | Regla |
 | --- | --- | --- |
 | `name` | string | Nombre identificativo, entre 1 y 60 caracteres; se guarda sin espacios en los extremos |
-| `closingDay` | int | Día de corte, entre 1 y 31 |
+| `closingDay` | int o null | Día de corte de la tarjeta entre 1 y 31. Un crédito de almacén guarda `null`. El tipo de crédito es permanente. |
 | `dueDay` | int | Día de vencimiento, entre 1 y 31 |
 | `currency` | string | Siempre `USD` |
 | `debtCents` | int | Deuda pendiente en centavos, inicia en cero |
@@ -40,7 +61,7 @@ con el mismo ID y configuración son idempotentes. Editar o archivar utiliza una
 transacción que consulta primero la tarjeta vigente y evita sobrescribir los
 campos financieros.
 
-Una tarjeta archivada conserva sus datos y se muestra en **Archivadas**.
+Una tarjeta archivada conserva sus datos y se muestra en **Archivo**.
 No se permite eliminarla, reactivarla ni modificar su configuración.
 
 ## Calendario

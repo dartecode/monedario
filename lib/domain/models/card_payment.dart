@@ -83,7 +83,7 @@ class CardPayment {
               date: date,
               category: item.category,
               description:
-                  'Pago tarjeta · ${item.description} · cuota ${item.number}',
+                  'Pago de crédito · ${item.description} · cuota ${item.number}',
               cardPaymentId: id,
             ),
         ]);

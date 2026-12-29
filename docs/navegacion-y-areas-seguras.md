@@ -5,7 +5,7 @@
 La sesión autorizada utiliza una única estructura de pantalla con barra superior, botón de registro y navegación inferior persistente:
 
 - **Inicio:** saldo actual del hogar y accesos **Ver cuentas**, **Ver movimientos** y **Ver resumen**. El saldo suma las cuentas activas y no depende de los filtros del resumen.
-- **Cuentas:** bancos, saldos, creación/edición y archivo de cuentas. Incluye el acceso a [Tarjetas de crédito](tarjetas-de-credito.md), con su configuración y calendario.
+- **Cuentas:** bancos, saldos, creación/edición y archivo de cuentas. Incluye el acceso a [Tarjetas y créditos](tarjetas-de-credito.md), con su configuración y calendario.
 - **Movimientos:** historial de ingresos, gastos y transferencias, con filtros por cuenta y agrupación diaria.
 - **Resumen:** [dashboards](dashboard.md) de ingresos y gastos con filtros por período/cuenta, categorías, flujo de caja y evolución acumulada.
 - **Catálogos:** administración de bancos y categorías, visible solo para el administrador.

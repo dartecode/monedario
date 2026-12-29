@@ -239,6 +239,53 @@ void main() {
   });
 
   testWidgets(
+    'store credit opens the installment form without requesting a closing day',
+    (tester) async {
+      final repository = MemoryCreditCards();
+      final model = CreditCardsViewModel(
+        repository: repository,
+        purchasesRepository: MemoryCardPurchases(),
+        paymentsRepository: MemoryCardPayments(),
+        accountsRepository: MemoryAccounts(),
+        role: UserRole.admin,
+      );
+      addTearDown(model.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: CreditCardsScreen(model: model)),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Agregar crédito de almacén'));
+      expect(find.text('Día de corte'), findsNothing);
+      await tester.enterText(find.byType(TextFormField), 'Casa Centro');
+      await tap(find.byKey(const ValueKey('card-due-day')));
+      await tap(find.text('Día 5').last);
+      await tap(find.text('Guardar y agregar cuotas'));
+      expect(repository.savedSettings!.name, 'Casa Centro');
+      expect(repository.savedSettings!.isStoreCredit, isTrue);
+      expect(repository.savedSettings!.dueDay, 5);
+      expect(find.text('Compra a crédito en almacén'), findsOneWidget);
+      expect(find.text('Número de cuotas'), findsOneWidget);
+      final credit = model.active.single;
+      expect(
+        model.suggestedFirstMonth(credit, DateTime(2026, 12, 6)),
+        DateTime(2027, 1),
+      );
+      expect(
+        model.suggestedFirstMonth(credit, DateTime(2026, 12, 4)),
+        DateTime(2026, 12),
+      );
+      expect(model.nextStoreDueDate(credit), isNull);
+    },
+  );
+
+  testWidgets(
     'card form validates required fields, retains its ID on failed save and shows the confirmed card',
     (tester) async {
       tester.view.physicalSize = const Size(375, 1000);
@@ -260,7 +307,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('No hay tarjetas activas'), findsOneWidget);
+      expect(find.text('No hay tarjetas ni créditos activos'), findsOneWidget);
       expect(find.byIcon(Icons.add), findsOneWidget);
       await tester.tap(find.text('Agregar tarjeta'));
       await tester.pumpAndSettle();
@@ -381,17 +428,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Tarjetas de crédito'), 200);
+      await tester.scrollUntilVisible(find.text('Tarjetas y créditos'), 200);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tarjetas de crédito'));
+      await tester.tap(find.text('Tarjetas y créditos'));
       await tester.pumpAndSettle();
-      expect(find.text('Tus tarjetas'), findsOneWidget);
+      expect(find.text('Tus tarjetas y créditos'), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
       expect(find.byType(Scaffold), findsOneWidget);
       expect(find.byTooltip('Registrar'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Tus tarjetas'), findsNothing);
+      expect(find.text('Tus tarjetas y créditos'), findsNothing);
       expect(find.text('Cuentas bancarias'), findsWidgets);
       expect(
         tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,

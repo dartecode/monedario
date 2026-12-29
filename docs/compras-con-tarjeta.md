@@ -2,7 +2,7 @@
 
 ## Uso
 
-En **Cuentas → Tarjetas de crédito → Registrar compra**, el administrador registra:
+En **Cuentas → Tarjetas y créditos → Registrar compra**, el administrador registra:
 
 - Descripción y categoría de gasto activa, incluidas las categorías personalizadas.
 - Fecha de compra e importe total en USD.

@@ -341,7 +341,7 @@ service cloud.firestore {
           && data.lastPaymentId.matches('^[a-zA-Z0-9_-]{1,150}$')))
         && data.name is string && data.name.size() > 0 && data.name.size() <= 60
         && data.name.matches('.*[^\\s].*')
-        && data.closingDay is int && data.closingDay >= 1 && data.closingDay <= 31
+        && (data.closingDay == null || (data.closingDay is int && data.closingDay >= 1 && data.closingDay <= 31))
         && data.dueDay is int && data.dueDay >= 1 && data.dueDay <= 31
         && data.currency == 'USD'
         && data.debtCents is int && data.debtCents >= 0 && data.debtCents <= 999999999999
@@ -360,6 +360,7 @@ service cloud.firestore {
         && request.resource.data.debtCents == 0
         && request.resource.data.pendingInstallments == 0;
       allow update: if administrator() && validCreditCard(request.resource.data)
+        && (request.resource.data.closingDay == null) == (resource.data.closingDay == null)
         && resource.data.archived == false
         && request.resource.data.createdAt == resource.data.createdAt
         && ((request.resource.data.diff(resource.data).affectedKeys()

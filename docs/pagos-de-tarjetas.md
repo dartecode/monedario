@@ -2,7 +2,7 @@
 
 ## Flujo
 
-En **Cuentas → Tarjetas de crédito → Pagar período**, el administrador:
+En **Cuentas → Tarjetas y créditos → Pagar período**, el administrador:
 
 1. Elige un mes de vencimiento con cuotas pendientes. Se propone el más antiguo.
 2. Elige una cuenta bancaria activa y la fecha real del pago.

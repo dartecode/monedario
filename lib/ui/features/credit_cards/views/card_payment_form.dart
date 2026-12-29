@@ -91,7 +91,9 @@ class _CardPaymentFormState extends State<CardPaymentForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Pagar período de tarjeta',
+                  widget.card.isStoreCredit
+                      ? 'Pagar cuotas del almacén'
+                      : 'Pagar período de tarjeta',
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 8),

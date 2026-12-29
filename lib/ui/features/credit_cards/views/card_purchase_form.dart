@@ -167,7 +167,11 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  widget.purchase == null
+                  widget.card.isStoreCredit
+                      ? (widget.purchase == null
+                            ? 'Compra a crédito en almacén'
+                            : 'Editar compra en almacén')
+                      : widget.purchase == null
                       ? 'Nueva compra con tarjeta'
                       : 'Editar compra con tarjeta',
                   style: Theme.of(context).textTheme.headlineSmall,
@@ -194,7 +198,11 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
+                    helperText: widget.card.isStoreCredit
+                        ? 'Suma de todas las cuotas, incluidos los intereses.'
+                        : null,
+                    helperMaxLines: 2,
                     labelText: 'Importe total · USD',
                     hintText: '600.00',
                   ),
@@ -240,9 +248,11 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                   controller: _installments,
                   enabled: !_saving,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'Número de cuotas',
-                    helperText: 'Sin intereses · de 1 a 120 cuotas',
+                    helperText: widget.card.isStoreCredit
+                        ? 'De 1 a 120 cuotas mensuales'
+                        : 'Sin intereses · de 1 a 120 cuotas',
                   ),
                   onChanged: (_) => setState(() {}),
                   validator: (value) {
@@ -262,7 +272,9 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Verifica el mes de la primera cuota del plan original. Puedes cambiarlo si el corte de tu tarjeta indica otro mes.',
+                  widget.card.isStoreCredit
+                      ? 'Elige el mes de la primera cuota del plan original.'
+                      : 'Verifica el mes de la primera cuota del plan original. Puedes cambiarlo si el corte de tu tarjeta indica otro mes.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -327,7 +339,7 @@ class _CardPurchaseFormState extends State<CardPurchaseForm> {
                 Text(
                   widget.purchase == null
                       ? 'Registrar esta compra no cambia tus saldos bancarios ni los gastos pagados del resumen.'
-                      : 'Al guardar se recalculan la deuda y las cuotas pendientes de esta tarjeta. Tus saldos bancarios no cambian.',
+                      : 'Al guardar se recalculan la deuda y las cuotas pendientes. Tus saldos bancarios no cambian.',
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),

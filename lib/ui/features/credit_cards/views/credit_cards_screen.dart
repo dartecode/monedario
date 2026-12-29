@@ -47,7 +47,7 @@ class CreditCardsScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Anular pago de tarjeta?'),
+        title: const Text('¿Anular pago?'),
         content: Text(
           'La cuenta recuperará ${Usd.format(payment.totalCents)}. Las cuotas quedarán pendientes y el pago dejará de contar como gasto.',
         ),
@@ -146,29 +146,43 @@ class CreditCardsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _edit(BuildContext context, [CreditCard? card]) async {
-    final saved = await showModalBottomSheet<bool>(
+  Future<void> _edit(
+    BuildContext context, {
+    CreditCard? card,
+    bool storeCredit = false,
+  }) async {
+    final saved = await showModalBottomSheet<CreditCard>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => CreditCardForm(model: model, card: card),
+      builder: (_) =>
+          CreditCardForm(model: model, card: card, storeCredit: storeCredit),
     );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            card == null ? 'Tarjeta creada.' : 'Tarjeta actualizada.',
-          ),
-        ),
-      );
+    if (saved == null || !context.mounted) return;
+    if (card == null && saved.isStoreCredit) {
+      await _purchase(context, saved);
+      return;
     }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          saved.isStoreCredit
+              ? 'Crédito actualizado.'
+              : card == null
+              ? 'Tarjeta creada.'
+              : 'Tarjeta actualizada.',
+        ),
+      ),
+    );
   }
 
   Future<void> _archive(BuildContext context, CreditCard card) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Archivar tarjeta?'),
+        title: Text(
+          card.isStoreCredit ? '¿Archivar crédito?' : '¿Archivar tarjeta?',
+        ),
         content: Text(
           'Ya no podrás registrar operaciones en ${card.name}. Podrás consultar el historial.',
         ),
@@ -187,8 +201,16 @@ class CreditCardsScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
     final error = await model.archive(card.id);
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error ?? 'Tarjeta archivada.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error ??
+                (card.isStoreCredit
+                    ? 'Crédito archivado.'
+                    : 'Tarjeta archivada.'),
+          ),
+        ),
+      );
     }
   }
 
@@ -206,7 +228,7 @@ class CreditCardsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 104),
               children: [
                 const PageHeading(
-                  title: 'Tus tarjetas',
+                  title: 'Tus tarjetas y créditos',
                   subtitle: 'Compras, cuotas y vencimientos',
                 ),
                 const SizedBox(height: 24),
@@ -225,7 +247,7 @@ class CreditCardsScreen extends StatelessWidget {
                 if (model.role == UserRole.viewer) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Solo el administrador puede modificar las tarjetas.',
+                    'Solo el administrador puede modificar las tarjetas y los créditos.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -252,6 +274,12 @@ class CreditCardsScreen extends StatelessWidget {
                     icon: const Icon(Icons.add),
                     label: const Text('Agregar tarjeta'),
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _edit(context, storeCredit: true),
+                    icon: const Icon(Icons.storefront_outlined),
+                    label: const Text('Agregar crédito de almacén'),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 if (!model.loading &&
@@ -259,10 +287,10 @@ class CreditCardsScreen extends StatelessWidget {
                     model.active.isEmpty)
                   AppEmptyState(
                     icon: Icons.credit_card_rounded,
-                    title: 'No hay tarjetas activas',
+                    title: 'No hay tarjetas ni créditos activos',
                     message: model.role == UserRole.admin
-                        ? 'Indica el nombre de la tarjeta y los días de corte y vencimiento.'
-                        : 'El administrador puede agregar una tarjeta.',
+                        ? 'Agrega una tarjeta o un crédito de almacén para registrar tus compras en cuotas.'
+                        : 'El administrador puede agregar una tarjeta o un crédito.',
                   ),
                 for (final card in model.active) _card(context, card),
                 if (model.archived.isNotEmpty) ...[
@@ -270,7 +298,7 @@ class CreditCardsScreen extends StatelessWidget {
                   ExpansionTile(
                     key: const PageStorageKey('archived-credit-cards'),
                     tilePadding: EdgeInsets.zero,
-                    title: Text('Archivadas (${model.archived.length})'),
+                    title: Text('Archivo (${model.archived.length})'),
                     children: [
                       for (final card in model.archived) _card(context, card),
                     ],
@@ -284,7 +312,7 @@ class CreditCardsScreen extends StatelessWidget {
       );
       if (embedded) return content;
       return Scaffold(
-        appBar: AppBar(title: const Text('Tarjetas de crédito')),
+        appBar: AppBar(title: const Text('Tarjetas y créditos')),
         body: content,
       );
     },
@@ -303,7 +331,7 @@ class CreditCardsScreen extends StatelessWidget {
     final payment = FilledButton.icon(
       onPressed: () => _pay(context, card),
       icon: const Icon(Icons.payments_outlined),
-      label: const Text('Pagar período'),
+      label: Text(card.isStoreCredit ? 'Pagar cuotas' : 'Pagar período'),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -328,7 +356,8 @@ class CreditCardsScreen extends StatelessWidget {
 
   Widget _card(BuildContext context, CreditCard card) {
     final theme = Theme.of(context);
-    final cycle = model.cycleFor(card);
+    final cycle = card.isStoreCredit ? null : model.cycleFor(card);
+    final due = cycle?.dueDate ?? model.nextStoreDueDate(card);
     return Card.filled(
       margin: const EdgeInsets.only(bottom: 16),
       child: Padding(
@@ -339,7 +368,11 @@ class CreditCardsScreen extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const IconBadge(icon: Icons.credit_card_rounded),
+                IconBadge(
+                  icon: card.isStoreCredit
+                      ? Icons.storefront_outlined
+                      : Icons.credit_card_rounded,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -347,7 +380,11 @@ class CreditCardsScreen extends StatelessWidget {
                     children: [
                       Text(card.name, style: theme.textTheme.titleMedium),
                       Text(
-                        card.archived
+                        card.isStoreCredit
+                            ? (card.archived
+                                  ? 'Crédito de almacén archivado'
+                                  : 'Crédito de almacén · USD')
+                            : card.archived
                             ? 'Archivada'
                             : 'Tarjeta de crédito · USD',
                         style: theme.textTheme.bodySmall,
@@ -359,19 +396,25 @@ class CreditCardsScreen extends StatelessWidget {
                   PopupMenuButton<String>(
                     tooltip: 'Opciones de ${card.name}',
                     onSelected: (action) => action == 'edit'
-                        ? _edit(context, card)
+                        ? _edit(context, card: card)
                         : _archive(context, card),
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'edit',
-                        child: Text('Editar tarjeta'),
+                        child: Text(
+                          card.isStoreCredit
+                              ? 'Editar crédito'
+                              : 'Editar tarjeta',
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'archive',
                         enabled: card.canArchive,
                         child: Text(
                           card.canArchive
-                              ? 'Archivar tarjeta'
+                              ? (card.isStoreCredit
+                                    ? 'Archivar crédito'
+                                    : 'Archivar tarjeta')
                               : 'Tiene deuda o cuotas pendientes',
                         ),
                       ),
@@ -393,19 +436,20 @@ class CreditCardsScreen extends StatelessWidget {
               spacing: 24,
               runSpacing: 12,
               children: [
-                _date(
-                  context,
-                  'Corte · día ${card.settings.closingDay}',
-                  card.archived ? '—' : _dateLabel(cycle.closingDate),
-                ),
+                if (cycle != null)
+                  _date(
+                    context,
+                    'Corte · día ${card.settings.closingDay}',
+                    card.archived ? '—' : _dateLabel(cycle.closingDate),
+                  ),
                 _date(
                   context,
                   'Vence · día ${card.settings.dueDay}',
-                  card.archived ? '—' : _dateLabel(cycle.dueDate),
+                  card.archived || due == null ? '—' : _dateLabel(due),
                 ),
               ],
             ),
-            if (!card.archived) ...[
+            if (!card.archived && !card.isStoreCredit) ...[
               const SizedBox(height: 12),
               Text(
                 'Estas fechas indican el próximo corte. El pago requiere confirmación.',

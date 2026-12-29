@@ -70,6 +70,73 @@ CardPayment payment() => CardPayment(
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test('store credit preserves historical installments and debits a payment only once', () async {
+    final store = MemoryDocumentStore();
+    final cards = FirestoreCreditCardsRepository(store);
+    const settings = CreditCardSettings(
+      name: 'Casa Centro',
+      closingDay: null,
+      dueDay: 31,
+    );
+    await cards.create('store', settings);
+    await expectLater(cards.update('store', card.settings), throwsStateError);
+    final plans = FirestoreCardPurchasesRepository(store);
+    final plan = CardPurchase(
+      id: 'oven',
+      cardId: 'store',
+      description: 'Horno',
+      category: MovementCategory.housing,
+      date: DateTime(2026, 1, 1),
+      totalCents: 30001,
+      installments: 3,
+      previouslyPaid: 1,
+      firstMonth: DateTime(2026, 1),
+    );
+    await plans.create(plan);
+    final credit = (await cards.watch().first).cards.single;
+    expect(credit.isStoreCredit, isTrue);
+    expect(credit.debtCents, 20000);
+    final model = CreditCardsViewModel(
+      repository: cards,
+      purchasesRepository: plans,
+      paymentsRepository: MemoryCardPayments(),
+      accountsRepository: MemoryAccounts(),
+      role: UserRole.admin,
+    );
+    addTearDown(model.dispose);
+    await flush();
+    expect(model.nextStoreDueDate(credit), DateTime(2026, 2, 28));
+    const bank = 'households/shared/accounts/account';
+    store.documents[bank] = {
+      'name': 'Ahorros',
+      'currency': 'USD',
+      'archived': false,
+      'balanceCents': 50000,
+    };
+    final payments = FirebaseCardPaymentsRepository(store);
+    final record = CardPayment(
+      id: 'paid',
+      cardId: 'store',
+      accountId: 'account',
+      date: DateTime(2026, 2, 28),
+      period: '2026-02',
+      totalCents: 10000,
+      items: model.itemsFor('store', DateTime(2026, 2)),
+    );
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await payments.confirm(
+        record,
+        purchaseIds: const ['oven'],
+        expectedLastPurchaseId: credit.lastPurchaseId,
+      );
+    }
+    expect(store.documents[bank]!['balanceCents'], 40000);
+    final updated = (await cards.watch().first).cards.single;
+    expect(updated.pendingInstallments, 1);
+    expect(updated.debtCents, 10000);
+    expect((await plans.watch().first).purchases.single.nextPending, 3);
+  });
+
   test('rejects 11 purchases before writing a partial payment', () async {
     final store = MemoryDocumentStore();
     final repository = FirebaseCardPaymentsRepository(store);
@@ -96,13 +163,16 @@ void main() {
         record,
         purchaseIds: record.items.map((item) => item.purchaseId).toList(),
       ),
-      throwsA(isA<StateError>().having(
-        (error) => error.message, 'message', contains('10 compras'),
-      )),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('10 compras'),
+        ),
+      ),
     );
     expect(store.documents, isEmpty);
   });
-
 
   testWidgets(
     'viewer can inspect locally cached payment history without payment or cancellation actions',

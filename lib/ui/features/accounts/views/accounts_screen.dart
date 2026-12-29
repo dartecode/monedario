@@ -292,7 +292,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       builder: (context, _) {
         final titles = [
           'Monedario',
-          _showCreditCards ? 'Tarjetas de crédito' : 'Cuentas bancarias',
+          _showCreditCards ? 'Tarjetas y créditos' : 'Cuentas bancarias',
           'Movimientos',
           'Resumen',
           if (widget.role == UserRole.admin) 'Administración',
@@ -594,8 +594,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
               Card.filled(
                 child: ListTile(
                   leading: const IconBadge(icon: Icons.credit_card_rounded),
-                  title: const Text('Tarjetas de crédito'),
-                  subtitle: const Text('Fechas de corte y vencimiento'),
+                  title: const Text('Tarjetas y créditos'),
+                  subtitle: const Text(
+                    'Tarjetas de crédito y créditos de almacén',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => setState(() => _showCreditCards = true),
                 ),

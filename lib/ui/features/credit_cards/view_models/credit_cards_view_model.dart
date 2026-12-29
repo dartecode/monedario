@@ -98,7 +98,7 @@ class CreditCardsViewModel extends ChangeNotifier {
         if (_disposed || generation != _paymentGeneration) return;
         _paymentsLoading = false;
         _paymentsFromCache = true;
-        _paymentsError = 'No se pudieron sincronizar los pagos de tarjetas.';
+        _paymentsError = 'No se pudieron sincronizar los pagos.';
         _notify();
       },
     );
@@ -155,7 +155,7 @@ class CreditCardsViewModel extends ChangeNotifier {
   Future<String?> cancelPayment(CardPayment payment) {
     if (!canCancelPayment(payment)) {
       return Future.value(
-        'Necesitas conexión, permisos y una tarjeta y cuenta activas para anular.',
+        'Necesitas conexión, permisos y un crédito y una cuenta activos para anular.',
       );
     }
     return _perform(() => paymentsRepository.cancel(payment.id));
@@ -190,6 +190,10 @@ class CreditCardsViewModel extends ChangeNotifier {
   String newPurchaseId() => purchasesRepository.newId();
 
   DateTime suggestedFirstMonth(CreditCard card, DateTime date) {
+    if (card.isStoreCredit) {
+      final due = calendar.storeDueDate(card.settings, date);
+      return DateTime(date.year, date.month + (date.day >= due.day ? 1 : 0));
+    }
     final due = calendar.nextCycle(card.settings, date).dueDate;
     return DateTime(due.year, due.month);
   }
@@ -227,7 +231,7 @@ class CreditCardsViewModel extends ChangeNotifier {
     if (!canCreatePurchase ||
         !_cards.any((card) => card.id == purchase.cardId && !card.archived)) {
       return Future.value(
-        'Necesitas una tarjeta activa, conexión y permisos de administrador.',
+        'Necesitas un crédito activo, conexión y permisos de administrador.',
       );
     }
     return _perform(() => purchasesRepository.create(purchase));
@@ -284,6 +288,11 @@ class CreditCardsViewModel extends ChangeNotifier {
       ? null
       : active.fold<int>(0, (total, card) => total + card.debtCents);
   String newId() => repository.newId();
+  DateTime? nextStoreDueDate(CreditCard card) {
+    final month = periodsFor(card.id).firstOrNull;
+    return month == null ? null : calendar.storeDueDate(card.settings, month);
+  }
+
   CreditCardCycle cycleFor(CreditCard card) =>
       calendar.nextCycle(card.settings, _clock());
 
@@ -313,7 +322,7 @@ class CreditCardsViewModel extends ChangeNotifier {
         if (_disposed || generation != _generation) return;
         _loading = false;
         _fromCache = true;
-        _error = 'No se pudieron sincronizar las tarjetas. Revisa tu conexión y permisos.';
+        _error = 'No se pudieron sincronizar los créditos. Revisa tu conexión y permisos.';
         _notify();
       },
     );

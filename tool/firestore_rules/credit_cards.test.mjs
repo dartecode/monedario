@@ -75,6 +75,14 @@ test('anonymous, unknown identity, wrong provider and a role/email mismatch cann
   }
 });
 
+test('store credits have no closing day and cannot change type', async () => {
+  const ref = doc(admin, `${path}/store`);
+  await assertSucceeds(setDoc(ref, card({ name: 'Almacén', closingDay: null })));
+  await assertSucceeds(updateDoc(ref, { dueDay: 31, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { closingDay: 10, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(viewer, `${path}/other`), card({ closingDay: null })));
+});
+
 test('days, names, metadata, currency, zero opening debt and the document shape are enforced', async () => {
   const invalid = [
     { closingDay: 0 }, { closingDay: 32 }, { dueDay: 0 }, { dueDay: 32 }, { dueDay: 5.5 },
@@ -324,4 +332,31 @@ test('only the backend can write payments or paid-installment markers; paid purc
   await assertFails(correctPurchase(admin, 'paid-purchase', {}, { debtCents: 0, pendingInstallments: 0 }, { remove: true }));
   await assertFails(deleteDoc(doc(admin, 'households/shared/cardPayments/server-payment')));
   await assertFails(updateDoc(doc(admin, 'households/shared/cardPayments/server-payment'), { status: 'cancelled' }));
+});
+
+test('store credit accepts a monthly installment and debits the bank atomically', async () => {
+  const credit = doc(admin, `${path}/store`);
+  const bankPath = 'households/shared/accounts/bank';
+  await setDoc(credit, card({ name: 'Casa Centro', closingDay: null }));
+  await purchaseBatch(admin, 'fridge', purchase({ cardId: 'store' }));
+  await environment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), bankPath), {
+      name: 'Ahorros', initialBalanceCents: 10000, balanceCents: 10000, currency: 'USD',
+      archived: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    });
+  });
+  const batch = writeBatch(admin);
+  const update = { lastPaymentId: 'monthly', updatedAt: serverTimestamp() };
+  batch.set(doc(admin, 'households/shared/cardPayments/monthly'), {
+    accountId: 'bank', cardId: 'store', date: Timestamp.fromDate(new Date('2027-01-05T00:00:00Z')),
+    period: '2027-01', totalCents: 3333, status: 'confirmed', fingerprint: 'monthly',
+    items: { fridge: { number: 2, amountCents: 3333, category: 'housing', description: 'Refrigeradora' } },
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(admin, `${purchasesPath}/fridge`), { ...update, paidInstallments: { 2: 'monthly' } });
+  batch.update(doc(admin, bankPath), { ...update, balanceCents: 6667, balanceOperation: 'cardPayment:monthly' });
+  batch.update(credit, { ...update, debtCents: 3333, pendingInstallments: 1 });
+  await assertSucceeds(batch.commit());
+  assert.equal((await getDoc(credit)).data().debtCents, 3333);
+  assert.equal((await getDoc(doc(admin, bankPath))).data().balanceCents, 6667);
 });

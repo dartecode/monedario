@@ -2,11 +2,14 @@ import '../../domain/models/credit_card.dart';
 
 abstract final class CreditCardRecord {
   static CreditCard decode(String id, Map<String, dynamic> data) {
+    if (!data.containsKey('closingDay')) {
+      throw const FormatException('Falta el día de corte.');
+    }
     final card = CreditCard(
       id: id,
       settings: CreditCardSettings(
         name: data['name'] as String,
-        closingDay: data['closingDay'] as int,
+        closingDay: data['closingDay'] as int?,
         dueDay: data['dueDay'] as int,
       ),
       debtCents: data['debtCents'] as int,

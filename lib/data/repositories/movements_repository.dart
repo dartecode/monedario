@@ -99,7 +99,7 @@ class FirestoreMovementsRepository implements MovementsRepository {
     final error = movement.validate();
     if (error != null) throw StateError(error);
     if (movement.cardPaymentId != null) {
-      throw StateError('Anula el pago de tarjeta para corregir sus gastos.');
+      throw StateError('Anula el pago del crédito para corregir sus gastos.');
     }
     await _apply(movement.id, next: movement, creating: creating);
   }
@@ -113,7 +113,7 @@ class FirestoreMovementsRepository implements MovementsRepository {
     bool creating = false,
   }) async {
     if (id.startsWith('payment:')) {
-      throw StateError('Anula el pago de tarjeta para corregir sus gastos.');
+      throw StateError('Anula el pago del crédito para corregir sus gastos.');
     }
     // A server transaction reads the latest movement and all affected accounts
     // before writing. It cannot queue financial changes while offline.

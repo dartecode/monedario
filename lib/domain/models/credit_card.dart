@@ -7,14 +7,20 @@ class CreditCardSettings {
     required this.dueDay,
   });
   final String name;
-  final int closingDay;
+
+  /// Store credit has a monthly due day and no statement closing day.
+  final int? closingDay;
+  bool get isStoreCredit => closingDay == null;
   final int dueDay;
 
   String? validate() {
     if (name.trim().isEmpty || name.trim().length > 60) {
       return 'Escribe un nombre de hasta 60 caracteres.';
     }
-    if (closingDay < 1 || closingDay > 31 || dueDay < 1 || dueDay > 31) {
+    final closing = closingDay;
+    if ((closing != null && (closing < 1 || closing > 31)) ||
+        dueDay < 1 ||
+        dueDay > 31) {
       return 'Los días de corte y vencimiento deben estar entre 1 y 31.';
     }
     return null;
@@ -36,6 +42,7 @@ class CreditCard {
   final int pendingInstallments;
   final bool archived;
   final String? lastPurchaseId;
+  bool get isStoreCredit => settings.isStoreCredit;
   String get name => settings.name;
   bool get canArchive =>
       !archived && debtCents == 0 && pendingInstallments == 0;

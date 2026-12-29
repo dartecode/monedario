@@ -5,7 +5,13 @@ import 'package:monedario/ui/core/safe_sheet.dart';
 import '../view_models/credit_cards_view_model.dart';
 
 class CreditCardForm extends StatefulWidget {
-  const CreditCardForm({super.key, required this.model, this.card});
+  const CreditCardForm({
+    super.key,
+    required this.model,
+    this.card,
+    this.storeCredit = false,
+  });
+  final bool storeCredit;
   final CreditCardsViewModel model;
   final CreditCard? card;
 
@@ -14,6 +20,7 @@ class CreditCardForm extends StatefulWidget {
 }
 
 class _CreditCardFormState extends State<CreditCardForm> {
+  bool get _store => widget.card?.isStoreCredit ?? widget.storeCredit;
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.card?.name);
   late final _id = widget.card?.id ?? widget.model.newId();
@@ -34,18 +41,19 @@ class _CreditCardFormState extends State<CreditCardForm> {
       _saving = true;
       _error = null;
     });
+    final settings = CreditCardSettings(
+      name: _name.text.trim(),
+      closingDay: _store ? null : _closingDay!,
+      dueDay: _dueDay!,
+    );
     final error = await widget.model.save(
       _id,
-      CreditCardSettings(
-        name: _name.text,
-        closingDay: _closingDay!,
-        dueDay: _dueDay!,
-      ),
+      settings,
       creating: widget.card == null,
     );
     if (!mounted) return;
     if (error == null) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, CreditCard(id: _id, settings: settings));
     } else {
       setState(() {
         _saving = false;
@@ -89,14 +97,20 @@ class _CreditCardFormState extends State<CreditCardForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              widget.card == null
+              _store
+                  ? (widget.card == null
+                        ? 'Nuevo crédito de almacén'
+                        : 'Editar crédito de almacén')
+                  : widget.card == null
                   ? 'Nueva tarjeta de crédito'
                   : 'Editar tarjeta',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Configura las fechas de tu estado de cuenta.',
+              _store
+                  ? 'Indica el día de pago mensual. Después podrás registrar tus compras en cuotas.'
+                  : 'Configura las fechas de tu estado de cuenta.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -107,43 +121,52 @@ class _CreditCardFormState extends State<CreditCardForm> {
               enabled: !_saving,
               maxLength: 60,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Nombre de la tarjeta',
-                hintText: 'Ej. Visa del hogar',
+              decoration: InputDecoration(
+                labelText: _store
+                    ? 'Nombre del almacén'
+                    : 'Nombre de la tarjeta',
+                hintText: _store
+                    ? 'Ej. Almacenes del Hogar'
+                    : 'Ej. Visa del hogar',
               ),
               validator: (name) => name == null || name.trim().isEmpty
-                  ? 'Escribe el nombre de la tarjeta.'
+                  ? _store
+                        ? 'Escribe el nombre del almacén.'
+                        : 'Escribe el nombre de la tarjeta.'
                   : null,
             ),
             const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, constraints) =>
-                  constraints.maxWidth < 320 ||
-                      MediaQuery.textScalerOf(context).scale(1) > 1.3
-                  ? Column(
-                      children: [
-                        _dayField(closing: true),
-                        const SizedBox(height: 16),
-                        _dayField(closing: false),
-                      ],
-                    )
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: _dayField(closing: true)),
-                        const SizedBox(width: 16),
-                        Expanded(child: _dayField(closing: false)),
-                      ],
-                    ),
-            ),
+            if (_store)
+              _dayField(closing: false)
+            else
+              LayoutBuilder(
+                builder: (context, constraints) =>
+                    constraints.maxWidth < 320 ||
+                        MediaQuery.textScalerOf(context).scale(1) > 1.3
+                    ? Column(
+                        children: [
+                          _dayField(closing: true),
+                          const SizedBox(height: 16),
+                          _dayField(closing: false),
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _dayField(closing: true)),
+                          const SizedBox(width: 16),
+                          Expanded(child: _dayField(closing: false)),
+                        ],
+                      ),
+              ),
             const SizedBox(height: 16),
             Text(
-              'Si el día no existe en un mes, se usa el último día. El vencimiento se calcula después del corte.',
+              _store ? 'Si el día no existe en un mes, se usa el último día.' : 'Si el día no existe en un mes, se usa el último día. El vencimiento se calcula después del corte.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             Text(
-              'Crear una tarjeta no cambia el saldo de tus cuentas bancarias.',
+              _store ? 'El saldo bancario cambia al confirmar un pago.' : 'Crear una tarjeta no cambia el saldo de tus cuentas bancarias.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (_error != null) ...[
@@ -156,7 +179,15 @@ class _CreditCardFormState extends State<CreditCardForm> {
             const SizedBox(height: 24),
             FilledButton(
               onPressed: _saving ? null : _save,
-              child: Text(_saving ? 'Guardando…' : 'Guardar tarjeta'),
+              child: Text(
+                _saving
+                    ? 'Guardando…'
+                    : _store
+                    ? (widget.card == null
+                          ? 'Guardar y agregar cuotas'
+                          : 'Guardar crédito')
+                    : 'Guardar tarjeta',
+              ),
             ),
             TextButton(
               onPressed: _saving ? null : () => Navigator.pop(context),

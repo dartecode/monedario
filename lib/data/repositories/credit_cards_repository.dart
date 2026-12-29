@@ -83,7 +83,12 @@ class FirestoreCreditCardsRepository implements CreditCardsRepository {
   @override
   Future<void> update(String id, CreditCardSettings settings) async {
     _validate(settings);
-    await _change(id, (_) => CreditCardRecord.settings(settings));
+    await _change(id, (card) {
+      if (card.isStoreCredit != settings.isStoreCredit) {
+        throw StateError('No puedes cambiar el tipo de crédito.');
+      }
+      return CreditCardRecord.settings(settings);
+    });
   }
 
   @override
