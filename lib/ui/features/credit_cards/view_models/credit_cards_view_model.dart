@@ -14,6 +14,17 @@ import 'package:monedario/domain/models/credit_card.dart';
 import 'package:monedario/domain/models/data_failure.dart';
 import 'package:monedario/domain/use_cases/credit_card_calendar.dart';
 
+class CardDue extends PaymentDue {
+  CardDue(this.card, this.period, DateTime date)
+    : super(
+        id: 'card_${card.id}_${period.year}_${period.month}',
+        title: '${card.isStoreCredit ? 'Crédito' : 'Tarjeta'} · ${card.name}',
+        date: date,
+      );
+  final CreditCard card;
+  final DateTime period;
+}
+
 class CreditCardsViewModel extends ChangeNotifier {
   CreditCardsViewModel({
     required this.repository,
@@ -75,14 +86,10 @@ class CreditCardsViewModel extends ChangeNotifier {
     return List.unmodifiable(months.toList()..sort());
   }
 
-  List<PaymentDue> get pendingDues => [
+  List<CardDue> get pendingDues => [
     for (final card in active)
       for (final month in periodsFor(card.id))
-        PaymentDue(
-          id: 'card_${card.id}_${month.year}_${month.month}',
-          title: '${card.isStoreCredit ? 'Crédito' : 'Tarjeta'} · ${card.name}',
-          date: calendar.dueDateForPeriod(card.settings, month),
-        ),
+        CardDue(card, month, calendar.dueDateForPeriod(card.settings, month)),
   ];
 
   void retryPayments() {

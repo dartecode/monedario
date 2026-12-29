@@ -12,6 +12,37 @@ import 'credit_card_form.dart';
 import 'card_purchase_form.dart';
 import 'card_payment_form.dart';
 
+Future<void> showCardPayment(
+  BuildContext context,
+  CreditCardsViewModel model,
+  CreditCard card, {
+  DateTime? period,
+}) async {
+  final catalogs = CatalogScope.maybeOf(context);
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) {
+      final form = CardPaymentForm(
+        model: model,
+        card: card,
+        initialPeriod: period,
+      );
+      return catalogs == null
+          ? form
+          : CatalogScope(model: catalogs, child: form);
+    },
+  );
+  if (saved == true && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Pago confirmado. Saldo, deuda y cuotas actualizados.'),
+      ),
+    );
+  }
+}
+
 class CreditCardsScreen extends StatelessWidget {
   const CreditCardsScreen({
     super.key,
@@ -22,28 +53,6 @@ class CreditCardsScreen extends StatelessWidget {
   final CreditCardsViewModel model;
   final bool embedded;
   final Widget? reminderSettings;
-
-  Future<void> _pay(BuildContext context, CreditCard card) async {
-    final catalogs = CatalogScope.maybeOf(context);
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) {
-        final form = CardPaymentForm(model: model, card: card);
-        return catalogs == null
-            ? form
-            : CatalogScope(model: catalogs, child: form);
-      },
-    );
-    if (saved == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pago confirmado. Saldo, deuda y cuotas actualizados.'),
-        ),
-      );
-    }
-  }
 
   Future<void> _cancelPayment(BuildContext context, CardPayment payment) async {
     final confirmed = await showDialog<bool>(
@@ -332,7 +341,7 @@ class CreditCardsScreen extends StatelessWidget {
     }
 
     final payment = FilledButton.icon(
-      onPressed: () => _pay(context, card),
+      onPressed: () => showCardPayment(context, model, card),
       icon: const Icon(Icons.payments_outlined),
       label: Text(card.isStoreCredit ? 'Pagar cuotas' : 'Pagar período'),
     );

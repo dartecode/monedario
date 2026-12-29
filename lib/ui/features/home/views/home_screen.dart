@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:monedario/domain/models/recurring_expense.dart';
+import 'package:monedario/ui/features/dues/view_models/dues_view_model.dart';
+
 import 'package:monedario/ui/features/movements/views/movement_form.dart';
 import 'package:monedario/domain/models/account.dart';
 import 'package:monedario/ui/core/finance_widgets.dart';
@@ -16,7 +17,8 @@ class HomeScreen extends StatelessWidget {
     required this.onOpenSummary,
     this.sessionError,
     this.onOpenRecurring,
-    this.nextDue,
+    this.dues,
+    this.onOpenDues,
   });
 
   final AccountsViewModel model;
@@ -25,7 +27,8 @@ class HomeScreen extends StatelessWidget {
   final VoidCallback onOpenMovements;
   final VoidCallback onOpenSummary;
   final String? sessionError;
-  final ExpenseDue? nextDue;
+  final DuesViewModel? dues;
+  final VoidCallback? onOpenDues;
   final VoidCallback? onOpenRecurring;
 
   @override
@@ -93,13 +96,20 @@ class HomeScreen extends StatelessWidget {
               onTap: onOpenMovements,
             ),
             const SizedBox(height: 12),
+            if (dues case final vm?) ...[
+              _HomeLink(
+                icon: Icons.calendar_month_outlined,
+                title: 'Vencimientos',
+                subtitle: _preview(vm),
+                onTap: onOpenDues!,
+              ),
+              const SizedBox(height: 12),
+            ],
             if (onOpenRecurring != null) ...[
               _HomeLink(
                 icon: Icons.event_repeat_outlined,
                 title: 'Gastos recurrentes',
-                subtitle: nextDue == null
-                    ? 'Gestionar pagos y vencimientos'
-                    : '${nextDue!.series.name} · ${movementDateLabel(nextDue!.date)}',
+                subtitle: 'Gestionar gastos y frecuencias',
                 onTap: onOpenRecurring!,
               ),
               const SizedBox(height: 12),
@@ -115,6 +125,19 @@ class HomeScreen extends StatelessWidget {
       ),
     ),
   );
+
+  String _preview(DuesViewModel vm) {
+    if (vm.error != null) return 'No se pudieron cargar los pagos.';
+    if (vm.loading) return 'Consultando pagos…';
+    final dues = vm.overview;
+    if (dues.isEmpty) return 'Sin pagos pendientes';
+    final lateCount = dues.where((d) => d.date.isBefore(vm.today)).length;
+    final next = dues.where((d) => !d.date.isBefore(vm.today)).firstOrNull;
+    return [
+      if (lateCount > 0) 'Vencidos: $lateCount',
+      if (next != null) '${next.title} · ${movementDateLabel(next.date)}',
+    ].join('\n');
+  }
 
   String _syncLabel() {
     if (profileFromCache || model.fromCache) {

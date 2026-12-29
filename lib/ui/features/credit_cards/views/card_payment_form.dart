@@ -8,7 +8,13 @@ import 'package:monedario/ui/core/safe_sheet.dart';
 import '../view_models/credit_cards_view_model.dart';
 
 class CardPaymentForm extends StatefulWidget {
-  const CardPaymentForm({super.key, required this.model, required this.card});
+  const CardPaymentForm({
+    super.key,
+    required this.model,
+    required this.card,
+    this.initialPeriod,
+  });
+  final DateTime? initialPeriod;
   final CreditCardsViewModel model;
   final CreditCard card;
   @override
@@ -17,7 +23,9 @@ class CardPaymentForm extends StatefulWidget {
 
 class _CardPaymentFormState extends State<CardPaymentForm> {
   late final _id = widget.model.newPaymentId();
-  late DateTime? _period = widget.model.periodsFor(widget.card.id).firstOrNull;
+  late DateTime? _period =
+      widget.initialPeriod ??
+      widget.model.periodsFor(widget.card.id).firstOrNull;
   DateTime _date = DateUtils.dateOnly(DateTime.now());
   String? _accountId;
   CardPayment? _submitted;

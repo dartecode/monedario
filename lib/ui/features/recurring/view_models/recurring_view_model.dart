@@ -75,6 +75,16 @@ class RecurringViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  Iterable<ExpenseDue> pendingThrough(DateTime end) sync* {
+    final paid = movements.movements.map((m) => m.id).toSet();
+    for (final item in items) {
+      yield* item.pending(paid, end).takeWhile((due) => !due.date.isAfter(end));
+    }
+  }
+
+  bool isPending(ExpenseDue due) =>
+      pendingThrough(due.date).any((d) => d.id == due.id);
+
   void refresh() {
     if (_disposed) return;
     today = DateUtils.dateOnly(DateTime.now());

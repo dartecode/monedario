@@ -8,6 +8,50 @@ import '../../movements/views/movement_form.dart';
 import '../view_models/recurring_view_model.dart';
 import 'recurring_form.dart';
 
+Future<void> showRecurringForm(
+  BuildContext context,
+  RecurringViewModel model,
+  AccountsViewModel accounts, [
+  ExpenseDue? due,
+]) async {
+  if (due != null && accounts.active.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Crea una cuenta bancaria activa para pagar.'),
+      ),
+    );
+    return;
+  }
+  final catalogs = CatalogScope.maybeOf(context)!;
+  final saved = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => CatalogScope(
+      model: catalogs,
+      child: due == null
+          ? RecurringForm(model: model)
+          : MovementForm(
+              model: model.movements,
+              accounts: accounts.active,
+              due: due,
+              canWrite: () => model.canWrite && model.isPending(due),
+            ),
+    ),
+  );
+  if (context.mounted && saved == true) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          due == null
+              ? 'Recurrencia guardada.'
+              : 'Pago registrado y saldo actualizado.',
+        ),
+      ),
+    );
+  }
+}
+
 class RecurringScreen extends StatelessWidget {
   const RecurringScreen({
     super.key,
@@ -18,46 +62,6 @@ class RecurringScreen extends StatelessWidget {
   final RecurringViewModel model;
   final VoidCallback onBack;
   final AccountsViewModel accounts;
-
-  Future<void> _form(BuildContext context, [ExpenseDue? due]) async {
-    if (due != null && accounts.active.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Crea una cuenta bancaria activa para pagar.'),
-        ),
-      );
-      return;
-    }
-    final catalogs = CatalogScope.maybeOf(context)!;
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => CatalogScope(
-        model: catalogs,
-        child: due == null
-            ? RecurringForm(model: model)
-            : MovementForm(
-                model: model.movements,
-                accounts: accounts.active,
-                due: due,
-                canWrite: () =>
-                    model.canWrite && model.pending.any((d) => d.id == due.id),
-              ),
-      ),
-    );
-    if (context.mounted && saved == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            due == null
-                ? 'Recurrencia guardada.'
-                : 'Pago registrado y saldo actualizado.',
-          ),
-        ),
-      );
-    }
-  }
 
   Future<void> _change(
     BuildContext context,
@@ -110,7 +114,7 @@ class RecurringScreen extends StatelessWidget {
           ),
           floatingActionButton: model.canWrite
               ? FloatingActionButton.extended(
-                  onPressed: () => _form(context),
+                  onPressed: () => showRecurringForm(context, model, accounts),
                   icon: const Icon(Icons.add),
                   label: const Text('Nuevo gasto'),
                 )
@@ -191,8 +195,12 @@ class RecurringScreen extends StatelessWidget {
                                         ),
                                         if (model.canWrite)
                                           FilledButton.tonal(
-                                            onPressed: () =>
-                                                _form(context, due),
+                                            onPressed: () => showRecurringForm(
+                                              context,
+                                              model,
+                                              accounts,
+                                              due,
+                                            ),
                                             child: const Text('Pagar'),
                                           ),
                                       ],

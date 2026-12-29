@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:monedario/ui/features/dues/views/dues_screen.dart';
+import 'package:monedario/ui/features/dues/view_models/dues_view_model.dart';
+
 import 'package:monedario/data/repositories/recurring_repository.dart';
 import 'package:monedario/ui/features/recurring/view_models/recurring_view_model.dart';
 import 'package:monedario/ui/features/recurring/views/recurring_screen.dart';
@@ -124,6 +127,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           _creditCards,
           () => _canRegister,
         );
+  bool _showDues = false;
   bool _showRecurring = false;
   int _section = 0;
   bool _showCreditCards = false;
@@ -308,18 +312,24 @@ class _AccountsScreenState extends State<AccountsScreen> {
       ]),
       builder: (context, _) {
         final recurring = _recurring;
-        if (_showRecurring && recurring != null) {
-          void back() => setState(() => _showRecurring = false);
+        final dues = recurring == null ? null : DuesViewModel(recurring);
+        if ((_showRecurring || _showDues) && recurring != null) {
+          void back() => setState(() {
+            _showRecurring = false;
+            _showDues = false;
+          });
           return PopScope(
             canPop: false,
             onPopInvokedWithResult: (didPop, _) {
               if (!didPop) back();
             },
-            child: RecurringScreen(
-              model: recurring,
-              accounts: _model,
-              onBack: back,
-            ),
+            child: _showDues
+                ? DuesScreen(vm: dues!, accounts: _model, onBack: back)
+                : RecurringScreen(
+                    model: recurring,
+                    accounts: _model,
+                    onBack: back,
+                  ),
           );
         }
         final titles = [
@@ -432,7 +442,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     onOpenRecurring: recurring == null
                         ? null
                         : () => setState(() => _showRecurring = true),
-                    nextDue: recurring?.pending.firstOrNull,
+                    dues: dues,
+                    onOpenDues: () => setState(() => _showDues = true),
                     model: _model,
                     profileFromCache: widget.profileFromCache,
                     sessionError: widget.sessionError,
