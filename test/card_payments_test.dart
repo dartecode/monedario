@@ -354,6 +354,26 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final purchaseButton = find.widgetWithText(
+        OutlinedButton,
+        'Registrar compra',
+      );
+      final paymentButton = find.widgetWithText(FilledButton, 'Pagar período');
+      final purchaseRect = tester.getRect(purchaseButton);
+      final paymentRect = tester.getRect(paymentButton);
+      expect(paymentRect.top - purchaseRect.bottom, greaterThanOrEqualTo(12));
+      expect(paymentRect.width, purchaseRect.width);
+
+      tester.view.physicalSize = const Size(750, 1000);
+      await tester.pumpAndSettle();
+      final widePurchase = tester.getRect(purchaseButton);
+      final widePayment = tester.getRect(paymentButton);
+      expect(widePayment.center.dy, widePurchase.center.dy);
+      expect(widePayment.left - widePurchase.right, greaterThanOrEqualTo(12));
+      expect(widePayment.width, widePurchase.width);
+
+      tester.view.physicalSize = const Size(375, 1000);
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Pagar período'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pagar período'));

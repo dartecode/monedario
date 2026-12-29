@@ -290,6 +290,42 @@ class CreditCardsScreen extends StatelessWidget {
     },
   );
 
+  Widget _cardActions(BuildContext context, CreditCard card) {
+    final purchase = OutlinedButton.icon(
+      onPressed: () => _purchase(context, card),
+      icon: const Icon(Icons.add_shopping_cart_outlined),
+      label: const Text('Registrar compra'),
+    );
+    if (!model.canPay || model.periodsFor(card.id).isEmpty) {
+      return SizedBox(width: double.infinity, child: purchase);
+    }
+
+    final payment = FilledButton.icon(
+      onPressed: () => _pay(context, card),
+      icon: const Icon(Icons.payments_outlined),
+      label: const Text('Pagar período'),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        if (constraints.maxWidth < 400 * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [purchase, payment],
+          );
+        }
+        return Row(
+          spacing: 12,
+          children: [
+            Expanded(child: purchase),
+            Expanded(child: payment),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _card(BuildContext context, CreditCard card) {
     final theme = Theme.of(context);
     final cycle = model.cycleFor(card);
@@ -376,20 +412,10 @@ class CreditCardsScreen extends StatelessWidget {
                 style: theme.textTheme.bodySmall,
               ),
             ],
-            const SizedBox(height: 16),
             if (!card.archived && model.canCreatePurchase)
-              FilledButton.tonalIcon(
-                onPressed: () => _purchase(context, card),
-                icon: const Icon(Icons.add_shopping_cart_outlined),
-                label: const Text('Registrar compra'),
-              ),
-            if (!card.archived &&
-                model.canPay &&
-                model.periodsFor(card.id).isNotEmpty)
-              FilledButton.icon(
-                onPressed: () => _pay(context, card),
-                icon: const Icon(Icons.payments_outlined),
-                label: const Text('Pagar período'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: _cardActions(context, card),
               ),
             if (model.purchasesLoading)
               const LinearProgressIndicator()
