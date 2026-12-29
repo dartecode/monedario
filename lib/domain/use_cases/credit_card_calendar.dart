@@ -20,7 +20,7 @@ class CreditCardCalendar {
     return CreditCardCycle(closingDate: closing, dueDate: due);
   }
 
-  DateTime storeDueDate(CreditCardSettings settings, DateTime month) =>
+  DateTime dueDateForPeriod(CreditCardSettings settings, DateTime month) =>
       _date(month.year, month.month, settings.dueDay);
 
   DateTime _date(int year, int month, int day) {

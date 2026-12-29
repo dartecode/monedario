@@ -241,29 +241,7 @@ class RecurringScreen extends StatelessWidget {
                             'Al reanudar aparecerán todos los vencimientos sin pagar, incluidos los de la pausa.',
                           ),
                       ],
-                      if (model.supportsReminders) ...[
-                        const Divider(),
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.notifications_outlined),
-                          title: const Text(
-                            'Permitir avisos en este dispositivo',
-                          ),
-                          subtitle: const Text(
-                            '7, 3 y 1 día antes, a las 20:00 de Ecuador continental.',
-                          ),
-                          onTap: () async {
-                            final message = await model.enable();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(
-                                context,
-                              ).showSnackBar(SnackBar(content: Text(message)));
-                            }
-                          },
-                        ),
-                        if (model.reminderError != null)
-                          Text(model.reminderError!),
-                      ],
+                      ReminderSettings(model: model),
                     ],
                   ],
                 ),
@@ -274,4 +252,34 @@ class RecurringScreen extends StatelessWidget {
       },
     );
   }
+}
+
+class ReminderSettings extends StatelessWidget {
+  const ReminderSettings({super.key, required this.model});
+  final RecurringViewModel model;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      if (model.supportsReminders) ...[
+        const Divider(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('Permitir avisos en este dispositivo'),
+          subtitle: const Text(
+            'Gastos recurrentes, tarjetas y créditos. 7, 3 y 1 día antes, a las 20:00 de Ecuador continental.',
+          ),
+          onTap: () async {
+            final message = await model.enable();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(message)));
+            }
+          },
+        ),
+        if (model.reminderError != null) Text(model.reminderError!),
+      ],
+    ],
+  );
 }

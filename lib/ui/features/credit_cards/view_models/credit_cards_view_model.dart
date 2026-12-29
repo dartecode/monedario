@@ -9,6 +9,7 @@ import 'package:monedario/domain/models/account.dart';
 import 'package:monedario/domain/models/card_payment.dart';
 import 'package:monedario/domain/models/card_purchase.dart';
 import 'package:monedario/domain/models/access_policy.dart';
+import 'package:monedario/domain/models/payment_due.dart';
 import 'package:monedario/domain/models/credit_card.dart';
 import 'package:monedario/domain/models/data_failure.dart';
 import 'package:monedario/domain/use_cases/credit_card_calendar.dart';
@@ -73,6 +74,16 @@ class CreditCardsViewModel extends ChangeNotifier {
     }
     return List.unmodifiable(months.toList()..sort());
   }
+
+  List<PaymentDue> get pendingDues => [
+    for (final card in active)
+      for (final month in periodsFor(card.id))
+        PaymentDue(
+          id: 'card_${card.id}_${month.year}_${month.month}',
+          title: '${card.isStoreCredit ? 'Crédito' : 'Tarjeta'} · ${card.name}',
+          date: calendar.dueDateForPeriod(card.settings, month),
+        ),
+  ];
 
   void retryPayments() {
     if (_disposed) return;
@@ -191,7 +202,7 @@ class CreditCardsViewModel extends ChangeNotifier {
 
   DateTime suggestedFirstMonth(CreditCard card, DateTime date) {
     if (card.isStoreCredit) {
-      final due = calendar.storeDueDate(card.settings, date);
+      final due = calendar.dueDateForPeriod(card.settings, date);
       return DateTime(date.year, date.month + (date.day >= due.day ? 1 : 0));
     }
     final due = calendar.nextCycle(card.settings, date).dueDate;
@@ -290,7 +301,9 @@ class CreditCardsViewModel extends ChangeNotifier {
   String newId() => repository.newId();
   DateTime? nextStoreDueDate(CreditCard card) {
     final month = periodsFor(card.id).firstOrNull;
-    return month == null ? null : calendar.storeDueDate(card.settings, month);
+    return month == null
+        ? null
+        : calendar.dueDateForPeriod(card.settings, month);
   }
 
   CreditCardCycle cycleFor(CreditCard card) =>

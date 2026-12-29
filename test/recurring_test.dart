@@ -7,6 +7,7 @@ import 'package:monedario/data/repositories/recurring_repository.dart';
 import 'package:monedario/data/repositories/movements_repository.dart';
 import 'package:monedario/domain/models/access_policy.dart';
 import 'package:monedario/domain/models/movement.dart';
+import 'package:monedario/domain/models/payment_due.dart';
 import 'package:monedario/domain/models/recurring_expense.dart';
 import 'package:monedario/ui/features/accounts/views/accounts_screen.dart';
 
@@ -75,6 +76,25 @@ void main() {
         scheduled.values.every((e) => e['payload'].startsWith(dues.last.id)),
         isTrue,
       );
+      PaymentDue card(int day) => PaymentDue(
+        id: 'card_visa_2099_3',
+        title: 'Tarjeta · Visa',
+        date: DateTime(2099, 3, day),
+      );
+      await service.replace([...dues.skip(1), card(5)]);
+      expect(scheduled, hasLength(6));
+      await service.replace([...dues.skip(1), card(9)]);
+      final alerts = scheduled.values.where((e) => e['title'] == card(9).title);
+      expect(alerts, hasLength(3));
+      expect(alerts.every((e) => e['body'] == 'Vence el 9/3/2099.'), isTrue);
+      await service.replace(dues.skip(1));
+      expect(scheduled, hasLength(3));
+      await service.replace([
+        ...series.pending({}, DateTime(2099), upcoming: 22),
+        card(5),
+      ]);
+      expect(scheduled, hasLength(60));
+      expect(alerts, hasLength(3));
       allowed = false;
       await service.replace(dues);
       expect(scheduled, isEmpty);

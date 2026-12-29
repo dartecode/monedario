@@ -17,9 +17,11 @@ class CreditCardsScreen extends StatelessWidget {
     super.key,
     required this.model,
     this.embedded = false,
+    this.reminderSettings,
   });
   final CreditCardsViewModel model;
   final bool embedded;
+  final Widget? reminderSettings;
 
   Future<void> _pay(BuildContext context, CreditCard card) async {
     final catalogs = CatalogScope.maybeOf(context);
@@ -304,6 +306,7 @@ class CreditCardsScreen extends StatelessWidget {
                     ],
                   ),
                 ],
+                ?reminderSettings,
                 if (model.busy) const LinearProgressIndicator(),
               ],
             ),

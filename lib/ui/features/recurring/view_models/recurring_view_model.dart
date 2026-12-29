@@ -3,19 +3,28 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:monedario/data/repositories/recurring_repository.dart';
 import 'package:monedario/data/services/expense_reminders.dart';
+import 'package:monedario/domain/models/payment_due.dart';
 import 'package:monedario/domain/models/recurring_expense.dart';
 
+import '../../credit_cards/view_models/credit_cards_view_model.dart';
 import '../../movements/view_models/movements_view_model.dart';
 
 class RecurringViewModel extends ChangeNotifier {
-  RecurringViewModel(this.repository, this.movements, this.canRegister) {
+  RecurringViewModel(
+    this.repository,
+    this.movements,
+    this.cards,
+    this.canRegister,
+  ) {
     movements.addListener(refresh);
+    cards.addListener(refresh);
     retry();
     _lifecycle = AppLifecycleListener(onResume: refresh);
     _scheduleDay();
   }
   final RecurringRepository repository;
   final MovementsViewModel movements;
+  final CreditCardsViewModel cards;
   final bool Function() canRegister;
   final _alerts = ExpenseReminders();
   late final AppLifecycleListener _lifecycle;
@@ -78,16 +87,24 @@ class RecurringViewModel extends ChangeNotifier {
         !movements.loading &&
         !movements.fromCache &&
         movements.error == null &&
+        !cards.loading &&
+        !cards.fromCache &&
+        cards.error == null &&
+        !cards.purchasesLoading &&
+        !cards.purchasesFromCache &&
+        cards.purchasesError == null &&
         supportsReminders) {
-      final date = today;
       unawaited(
-        _sync(items.expand((s) => s.pending(paid, date, upcoming: 22))),
+        _sync([
+          for (final item in items) ...item.pending(paid, today, upcoming: 22),
+          ...cards.pendingDues,
+        ]),
       );
     }
     notifyListeners();
   }
 
-  Future<void> _sync(Iterable<ExpenseDue> dues) async {
+  Future<void> _sync(Iterable<PaymentDue> dues) async {
     try {
       await _alerts.replace(dues);
       reminderError = null;
@@ -135,6 +152,7 @@ class RecurringViewModel extends ChangeNotifier {
     _disposed = true;
     _subscription?.cancel();
     movements.removeListener(refresh);
+    cards.removeListener(refresh);
     _timer.cancel();
     _lifecycle.dispose();
     unawaited(_sync([]));

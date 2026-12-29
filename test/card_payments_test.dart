@@ -70,6 +70,27 @@ CardPayment payment() => CardPayment(
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test('card reminders group purchases and follow payment and reversal', () async {
+    final plans = MemoryCardPurchases()..publish(purchases());
+    final model = CreditCardsViewModel(
+      repository: MemoryCreditCards()..publish([card]),
+      purchasesRepository: plans,
+      paymentsRepository: MemoryCardPayments(),
+      accountsRepository: MemoryAccounts(),
+      role: UserRole.viewer,
+    );
+    addTearDown(model.dispose);
+    await flush();
+    expect(model.pendingDues, hasLength(5));
+    expect(model.pendingDues.first.date, DateTime(2026, 12, 5));
+    plans.publish(purchases(fridgePaid: [2], clothesPaid: [1]));
+    await flush();
+    expect(model.pendingDues.first.date, DateTime(2027, 1, 5));
+    plans.publish(purchases());
+    await flush();
+    expect(model.pendingDues.first.date, DateTime(2026, 12, 5));
+  });
+
   test('store credit preserves historical installments and debits a payment only once', () async {
     final store = MemoryDocumentStore();
     final cards = FirestoreCreditCardsRepository(store);
@@ -105,6 +126,10 @@ void main() {
     );
     addTearDown(model.dispose);
     await flush();
+    expect(model.pendingDues.map((due) => due.date), [
+      DateTime(2026, 2, 28),
+      DateTime(2026, 3, 31),
+    ]);
     expect(model.nextStoreDueDate(credit), DateTime(2026, 2, 28));
     const bank = 'households/shared/accounts/account';
     store.documents[bank] = {

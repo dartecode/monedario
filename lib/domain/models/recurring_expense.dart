@@ -1,3 +1,4 @@
+import 'payment_due.dart';
 import 'movement.dart';
 
 enum Frequency {
@@ -58,17 +59,12 @@ class RecurringExpense {
   }
 }
 
-class ExpenseDue {
-  const ExpenseDue(this.series, this.date);
+class ExpenseDue extends PaymentDue {
+  ExpenseDue(this.series, DateTime date)
+    : super(
+        id: 'rec_${series.id}_${date.year * 10000 + date.month * 100 + date.day}',
+        title: series.name,
+        date: date,
+      );
   final RecurringExpense series;
-  final DateTime date;
-  String get id =>
-      'rec_${series.id}_${date.year * 10000 + date.month * 100 + date.day}';
-  Iterable<DateTime> reminders(DateTime now) sync* {
-    for (final days in [7, 3, 1]) {
-      // Ecuador continental is UTC-5. 20:00 local is 01:00 UTC next day.
-      final at = DateTime.utc(date.year, date.month, date.day - days + 1, 1);
-      if (at.isAfter(now)) yield at;
-    }
-  }
 }

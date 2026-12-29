@@ -121,6 +121,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       : RecurringViewModel(
           widget.recurringRepository!,
           _movements,
+          _creditCards,
           () => _canRegister,
         );
   bool _showRecurring = false;
@@ -443,7 +444,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
                     onOpenSummary: () => setState(() => _section = 3),
                   ),
                   _showCreditCards
-                      ? CreditCardsScreen(model: _creditCards, embedded: true)
+                      ? CreditCardsScreen(
+                          model: _creditCards,
+                          embedded: true,
+                          reminderSettings: recurring == null
+                              ? null
+                              : ReminderSettings(model: recurring),
+                        )
                       : _accountsContent(context),
                   MovementsScreen(
                     embedded: true,

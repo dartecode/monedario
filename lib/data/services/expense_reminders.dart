@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
-import '../../domain/models/recurring_expense.dart';
+import '../../domain/models/payment_due.dart';
 
 class ExpenseReminders {
   static bool get supported =>
@@ -59,14 +59,14 @@ class ExpenseReminders {
     return (await ios?.checkPermissions())?.isEnabled ?? false;
   }
 
-  Future<void> replace(Iterable<ExpenseDue> dues) {
+  Future<void> replace(Iterable<PaymentDue> dues) {
     if (!supported) return Future.value();
     final work = _queue.then((_) => _replace(dues));
     _queue = work.catchError((Object _) {});
     return work;
   }
 
-  Future<void> _replace(Iterable<ExpenseDue> dues) async {
+  Future<void> _replace(Iterable<PaymentDue> dues) async {
     await _initialize();
     final allowed = await _permitted();
     final now = DateTime.now();
@@ -83,7 +83,8 @@ class ExpenseReminders {
     // Keep unchanged alarms in place and cancel obsolete ones before adding new ones.
     final wanted = {
       for (final alert in alerts.take(_limit))
-        '${alert.due.id}/${alert.at.toIso8601String()}': alert,
+        '${alert.due.id}/${alert.due.date.toIso8601String()}/${alert.at.toIso8601String()}/${alert.due.title}':
+            alert,
     };
     final free = <int>[];
     for (var id = _base; id < _base + _limit; id++) {
@@ -96,14 +97,14 @@ class ExpenseReminders {
       final date = alert.due.date;
       await _plugin.zonedSchedule(
         id: free.removeLast(),
-        title: alert.due.series.name,
+        title: alert.due.title,
         body: 'Vence el ${date.day}/${date.month}/${date.year}.',
         payload: entry.key,
         scheduledDate: tz.TZDateTime.from(alert.at, tz.UTC),
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(
             'recurring',
-            'Gastos recurrentes',
+            'Vencimientos de pagos',
           ),
           iOS: DarwinNotificationDetails(),
         ),

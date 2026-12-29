@@ -13,7 +13,9 @@ En **Inicio → Gastos recurrentes → Nuevo gasto**, el administrador elige nom
 
 ## Avisos locales
 
-Cada usuario permite notificaciones en su dispositivo Android o iOS desde la pantalla de gastos recurrentes. Se programan los próximos 60 avisos futuros a las 20:00 de Ecuador continental, 7, 3 y 1 día antes. El sistema operativo puede retrasarlos. La app recalcula al sincronizar, volver al primer plano o cambiar de día y cancela sus avisos al cerrar sesión.
+Cada usuario permite notificaciones en su dispositivo Android o iOS desde **Gastos recurrentes** o **Tarjetas y créditos** con **Permitir avisos en este dispositivo**. El permiso cubre los tres tipos de pago. Se programan los próximos 60 avisos en conjunto a las 20:00 de Ecuador continental, 7, 3 y 1 día antes. El sistema operativo puede retrasarlos. La app recalcula al sincronizar, volver al primer plano o cambiar de día y cancela sus avisos al cerrar sesión.
+
+Cada tarjeta o crédito de almacén genera un vencimiento por mes con cuotas pendientes, aunque haya varias compras. Se usa el día de pago configurado y, si el mes es más corto, su último día. Pagar el período cancela los avisos restantes. Anular el pago o cambiar el día de vencimiento vuelve a calcular solo los avisos futuros.
 
 Si otra persona paga mientras la app está cerrada o sin conexión, el dispositivo puede conservar el aviso hasta sincronizar. No hay entrega remota ni avisos del sistema en la versión web.
 
